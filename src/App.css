@@ -191,6 +191,12 @@ body {
   flex-shrink: 0;
 }
 
+.nav-item svg,
+.menu-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
 .nav-label {
   white-space: nowrap;
   overflow: hidden;
@@ -202,8 +208,43 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 47px 12px 12px 0;
+  padding: 8px 12px 12px 0;
   overflow: hidden;
+}
+
+/* 32px tall plus the margin keeps the content card where it was. */
+.top-search {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: min(420px, 100%);
+  height: 32px;
+  margin-bottom: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.top-search:focus-within {
+  border-color: var(--accent);
+}
+
+.top-search:has(input:disabled) {
+  opacity: 0.5;
+}
+
+.top-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
 .content-card {
@@ -317,17 +358,6 @@ body {
 
 .icon-btn:hover {
   background: var(--row-hover);
-}
-
-.search {
-  padding: 7px 10px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text);
-  font-size: 13px;
-  margin-bottom: 10px;
-  width: 260px;
 }
 
 .total-value {
@@ -797,37 +827,21 @@ body {
   gap: 2px;
 }
 
-.perf-section-title {
-  margin: 28px 0 12px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .perf-core-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.perf-core-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 4px;
+.perf-core-grid .perf-chart {
+  height: 150px;
 }
 
-.perf-core-track {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--row-hover);
-  overflow: hidden;
-}
-
-.perf-core-fill {
-  height: 100%;
-  background: #0ea5e9;
-  transition: width 0.4s ease;
+/* The charts are stretched to fit, which would otherwise thin or thicken their lines unevenly. */
+.perf-core-grid .perf-chart path,
+.perf-core-grid .perf-chart line {
+  vector-effect: non-scaling-stroke;
 }
 
 .perf-stat-label {

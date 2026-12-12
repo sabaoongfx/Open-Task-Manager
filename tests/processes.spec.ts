@@ -40,8 +40,7 @@ test("group sections (Apps / Background processes) can be collapsed", async ({ p
 });
 
 test("filters the process list by name via search", async ({ page }) => {
-  await page.getByRole("button", { name: "Search" }).click();
-  const search = page.getByPlaceholder("Filter processes...");
+  const search = page.getByPlaceholder("Type a name, publisher, or PID...");
   await expect(search).toBeVisible();
 
   await search.fill("spotify");
@@ -133,4 +132,31 @@ test("stops polling while the window is hidden and resumes when shown", async ({
 
   await setHidden(false);
   await expect(cpu).not.toHaveText(frozen!);
+});
+
+test("searches by PID and by publisher", async ({ page }) => {
+  const search = page.getByRole("textbox", { name: "Search" });
+  const rows = page.locator(".table-body .row");
+
+  await search.fill("1035");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Spotify");
+
+  await search.fill("google llc");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Google Chrome");
+});
+
+test("End task can't reach a process the search is hiding", async ({ page }) => {
+  const endTask = page.getByRole("button", { name: "End task" });
+  const search = page.getByRole("textbox", { name: "Search" });
+
+  await page.locator(".row", { hasText: "Spotify" }).click();
+  await expect(endTask).toBeEnabled();
+
+  await search.fill("notepad");
+  await expect(endTask).toBeDisabled();
+
+  await search.fill("");
+  await expect(endTask).toBeEnabled();
 });

@@ -26,14 +26,15 @@ fn reset_app_history(state: State<AppState>) -> bool {
     true
 }
 
+// Both are async so reading them never freezes the window.
 #[tauri::command]
-fn get_services() -> Vec<ServiceInfo> {
-    otm_core::get_services()
+async fn get_services() -> Result<Vec<ServiceInfo>, String> {
+    tauri::async_runtime::spawn_blocking(otm_core::get_services).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn get_startup_apps() -> Vec<StartupAppInfo> {
-    otm_core::get_startup_apps()
+async fn get_startup_apps() -> Result<Vec<StartupAppInfo>, String> {
+    tauri::async_runtime::spawn_blocking(otm_core::get_startup_apps).await.map_err(|e| e.to_string())
 }
 
 /// Scans `path`, or the home folder when it's omitted. Async so the (possibly minutes-long)

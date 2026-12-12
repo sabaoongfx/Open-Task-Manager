@@ -24,8 +24,7 @@ test("failed system and user units are listed first and counted in the header", 
 });
 
 test("filters services by name, description or scope", async ({ page }) => {
-  await page.getByRole("button", { name: "Search" }).click();
-  const search = page.getByPlaceholder("Filter services...");
+  const search = page.getByRole("textbox", { name: "Search" });
   await search.fill("pipewire");
   await expect(page.locator(".row", { hasText: "pipewire" })).toBeVisible();
   await expect(page.locator(".row", { hasText: "docker" })).toHaveCount(0);

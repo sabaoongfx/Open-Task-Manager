@@ -6,6 +6,7 @@ export interface ProcessInfo {
   disk_bytes_per_sec: number;
   status: string;
   user_name: string | null;
+  publisher: string | null;
 }
 
 export interface CpuInfo {
@@ -72,6 +73,7 @@ export interface ServiceInfo {
 }
 
 export interface StartupAppInfo {
+  id: string;
   name: string;
   publisher: string;
   enabled: boolean;

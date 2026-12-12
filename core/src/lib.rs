@@ -1,11 +1,19 @@
 //! System data collection shared by the Tauri GUI (`src-tauri`) and the terminal UI (`tui`).
 
 use serde::Serialize;
-use std::collections::{BTreeMap, HashMap};
+#[cfg(target_os = "linux")]
+use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::time::Instant;
 use sysinfo::{DiskKind, Disks, Networks, Pid, System, Users};
 
 mod disk_usage;
+#[cfg(windows)]
+mod publisher;
+#[cfg(windows)]
+mod services;
+#[cfg(windows)]
+mod startup;
 pub use disk_usage::{home_dir, scan_disk_usage, DiskNode, DiskScan, ExtensionStat, NodeKind, ScanProgress};
 
 #[cfg(target_os = "linux")]
@@ -40,6 +48,8 @@ pub struct ProcessInfo {
     pub disk_bytes_per_sec: f64,
     pub status: String,
     pub user_name: Option<String>,
+    /// Company that made the program. Windows only.
+    pub publisher: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -107,14 +117,16 @@ pub struct Snapshot {
 pub struct ServiceInfo {
     pub name: String,
     pub description: String,
-    /// "System" or "User" (the systemd manager the unit belongs to).
+    /// "System" or "User" (the systemd manager the unit belongs to). Always "System" on Windows.
     pub scope: String,
-    /// "Running", "Stopped" or "Failed".
+    /// "Running", "Stopped" or "Failed"; on Windows also "Paused", "Starting" or "Stopping".
     pub status: String,
 }
 
 #[derive(Serialize, Clone)]
 pub struct StartupAppInfo {
+    /// Unique per entry: two entries can share a name.
+    pub id: String,
     pub name: String,
     pub publisher: String,
     pub enabled: bool,
@@ -188,6 +200,9 @@ pub struct Monitor {
     /// Full names of processes whose name Linux cut to 15 bytes, keyed by (pid, start time) so a
     /// reused pid never inherits another process's name.
     full_names: HashMap<(u32, u64), String>,
+    /// Publisher of each executable seen so far, so each file is read once.
+    #[cfg(windows)]
+    publishers: HashMap<std::path::PathBuf, Option<String>>,
 }
 
 /// How often `snapshot()` re-reads the list of user accounts.
@@ -211,6 +226,8 @@ impl Monitor {
             users_refreshed: Instant::now(),
             app_cpu_seconds: HashMap::new(),
             full_names: HashMap::new(),
+            #[cfg(windows)]
+            publishers: HashMap::new(),
         }
     }
 
@@ -225,6 +242,8 @@ impl Monitor {
             users_refreshed,
             app_cpu_seconds,
             full_names,
+            #[cfg(windows)]
+            publishers,
         } = self;
 
         let now = Instant::now();
@@ -271,6 +290,12 @@ impl Monitor {
                 } else {
                     prettify_process_name(&raw)
                 };
+                #[cfg(windows)]
+                let publisher = p.exe().and_then(|exe| {
+                    publishers.entry(exe.to_path_buf()).or_insert_with(|| publisher::company_name(exe)).clone()
+                });
+                #[cfg(not(windows))]
+                let publisher = None;
                 // App history adds up CPU time, so it uses the per-core figure as is.
                 *app_cpu_seconds.entry(name.clone()).or_insert(0.0) += p.cpu_usage() as f64 / 100.0 * elapsed;
                 ProcessInfo {
@@ -281,6 +306,7 @@ impl Monitor {
                     disk_bytes_per_sec: rate,
                     status: p.status().to_string(),
                     user_name,
+                    publisher,
                 }
             })
             .collect();
@@ -467,7 +493,12 @@ pub fn get_services() -> Vec<ServiceInfo> {
     all
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+pub fn get_services() -> Vec<ServiceInfo> {
+    services::services()
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn get_services() -> Vec<ServiceInfo> {
     Vec::new()
 }
@@ -526,8 +557,9 @@ pub fn get_startup_apps() -> Vec<StartupAppInfo> {
     }
 
     let mut apps: Vec<StartupAppInfo> = entries
-        .into_values()
-        .map(|(name, publisher, enabled)| StartupAppInfo {
+        .into_iter()
+        .map(|(id, (name, publisher, enabled))| StartupAppInfo {
+            id,
             name,
             publisher,
             enabled,
@@ -537,7 +569,12 @@ pub fn get_startup_apps() -> Vec<StartupAppInfo> {
     apps
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+pub fn get_startup_apps() -> Vec<StartupAppInfo> {
+    startup::startup_apps()
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn get_startup_apps() -> Vec<StartupAppInfo> {
     Vec::new()
 }

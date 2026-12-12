@@ -24,5 +24,12 @@ test("switching tiles updates the detail pane", async ({ page }) => {
 });
 
 test("the big chart renders an SVG line for the selected metric", async ({ page }) => {
-  await expect(page.locator(".perf-chart path")).toHaveCount(2); // area fill + line
+  await expect(page.locator(".perf-chart").first().locator("path")).toHaveCount(2); // area fill + line
+});
+
+test("draws a history graph for each logical processor", async ({ page }) => {
+  const graphs = page.locator(".perf-core-grid .perf-chart");
+  await expect(graphs.first()).toBeVisible();
+  await expect(graphs).toHaveCount(16); // the mock machine has 16
+  await expect(page.locator(".perf-core-grid")).toContainText("CPU 0");
 });

@@ -223,7 +223,9 @@ mod tests {
         wait(&mut app);
         let screen = render(&mut app);
         assert!(screen.contains("3 files"), "{screen}");
-        assert!(screen.contains("▸ videos/"), "{screen}");
+        // Folders are shown with the platform's own separator.
+        let folder = format!("videos{}", std::path::MAIN_SEPARATOR);
+        assert!(screen.contains(&format!("▸ {folder}")), "{screen}");
         assert!(!screen.contains("movie.mkv"), "folders start collapsed:\n{screen}");
 
         press(&mut app, KeyCode::Down); // videos/ (biggest first)
@@ -232,7 +234,7 @@ mod tests {
         if std::env::var_os("OTM_PRINT").is_some() {
             println!("{screen}\n");
         }
-        assert!(screen.contains("▾ videos/") && screen.contains("movie.mkv"), "{screen}");
+        assert!(screen.contains(&format!("▾ {folder}")) && screen.contains("movie.mkv"), "{screen}");
 
         press(&mut app, KeyCode::Char('/'));
         for c in "clip".chars() {

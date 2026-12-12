@@ -87,6 +87,19 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.6.0" date="2026-12-13">
+      <description>
+        <p>One search box, a graph for every processor, and much more on Windows.</p>
+        <ul>
+          <li>Search processes by name or PID, and on Windows by publisher</li>
+          <li>One CPU history graph per logical processor</li>
+          <li>Windows: the Services and Startup apps pages now list real entries (view only)</li>
+          <li>Windows: the window appears sooner</li>
+          <li>New square app icon</li>
+          <li>End task can no longer reach a process that the search is hiding</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-11-27">
       <description>
         <p>Maintenance release. Nothing in the interface changes on purpose.</p>

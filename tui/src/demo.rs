@@ -40,6 +40,7 @@ fn process(pid: u32, name: &str, cpu: f32, mem_mb: u64, disk_mb: f64, user: &str
         disk_bytes_per_sec: disk_mb * MB as f64,
         status: "Sleeping".to_string(),
         user_name: Some(user.to_string()),
+        publisher: None,
     }
 }
 

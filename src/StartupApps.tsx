@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri, mockStartupApps } from "./mockData";
 import type { ProcessInfo, StartupAppInfo } from "./types";
+import { isReadOnlyList } from "./platform";
+import ContextMenu, { useContextMenu } from "./ContextMenu";
 import { ProcIcon } from "./appIcons";
 import { IconPlay, IconProhibit, IconRunNewTask } from "./icons";
 
@@ -18,15 +20,21 @@ function impactFor(app: StartupAppInfo, processes: ProcessInfo[]): "High" | "Med
 }
 
 export default function StartupAppsPane({ processes }: { processes: ProcessInfo[] }) {
-  const [apps, setApps] = useState<StartupAppInfo[]>([]);
+  const [apps, setApps] = useState<StartupAppInfo[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; name: string } | null>(null);
+  const { menu, open, close } = useContextMenu<string>();
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const list = isTauri() ? await invoke<StartupAppInfo[]>("get_startup_apps") : mockStartupApps();
-      if (!cancelled) setApps(list);
+      try {
+        const list = isTauri() ? await invoke<StartupAppInfo[]>("get_startup_apps") : mockStartupApps();
+        if (!cancelled) setApps(list);
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) setFailed(true);
+      }
     }
     load();
     return () => {
@@ -34,19 +42,12 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
     };
   }, []);
 
-  useEffect(() => {
-    if (!contextMenu) return;
-    function close() {
-      setContextMenu(null);
-    }
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [contextMenu]);
+  const readOnly = isReadOnlyList();
+  const list = apps ?? [];
+  const selectedApp = list.find((a) => a.id === selected) ?? null;
 
-  const selectedApp = apps.find((a) => a.name === selected) ?? null;
-
-  function setEnabledFor(name: string, enabled: boolean) {
-    setApps((prev) => prev.map((a) => (a.name === name ? { ...a, enabled } : a)));
+  function setEnabledFor(id: string, enabled: boolean) {
+    setApps((prev) => prev && prev.map((a) => (a.id === id ? { ...a, enabled } : a)));
   }
 
   function setEnabled(enabled: boolean) {
@@ -66,7 +67,7 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
           </button>
           <button
             className="toolbar-btn"
-            disabled={!selectedApp || selectedApp.enabled}
+            disabled={readOnly || !selectedApp || selectedApp.enabled}
             onClick={() => setEnabled(true)}
           >
             <IconPlay size={20} />
@@ -74,7 +75,7 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
           </button>
           <button
             className="toolbar-btn danger"
-            disabled={!selectedApp || !selectedApp.enabled}
+            disabled={readOnly || !selectedApp || !selectedApp.enabled}
             onClick={() => setEnabled(false)}
           >
             <IconProhibit size={20} />
@@ -92,17 +93,17 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
           <div className="col-spacer" />
         </div>
         <div className="table-body">
-          {apps.length === 0 && <div className="empty-hint">Loading startup apps…</div>}
-          {apps.map((a) => (
+          {failed && <div className="empty-hint">Couldn't load startup apps.</div>}
+          {!failed && apps === null && <div className="empty-hint">Loading startup apps…</div>}
+          {apps?.length === 0 && <div className="empty-hint">No startup apps found.</div>}
+          {list.map((a) => (
             <div
-              key={a.name}
-              className={`row ${selected === a.name ? "selected" : ""} ${!a.enabled ? "dim" : ""}`}
-              onClick={() => setSelected(a.name)}
+              key={a.id}
+              className={`row ${selected === a.id ? "selected" : ""} ${!a.enabled ? "dim" : ""}`}
+              onClick={() => setSelected(a.id)}
               onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setSelected(a.name);
-                setContextMenu({ x: e.clientX, y: e.clientY, name: a.name });
+                setSelected(a.id);
+                open(e, a.id);
               }}
             >
               <div className="col col-name">
@@ -118,40 +119,23 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
         </div>
       </div>
 
-      {contextMenu &&
+      {menu && !readOnly &&
         (() => {
-          const app = apps.find((a) => a.name === contextMenu.name);
+          const app = list.find((a) => a.id === menu.target);
           if (!app) return null;
           return (
-            <div
-              className="context-menu"
-              style={{ top: contextMenu.y, left: contextMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {app.enabled ? (
-                <button
-                  className="context-menu-item danger"
-                  onClick={() => {
-                    setEnabledFor(contextMenu.name, false);
-                    setContextMenu(null);
-                  }}
-                >
-                  <IconProhibit size={14} />
-                  Disable
-                </button>
-              ) : (
-                <button
-                  className="context-menu-item"
-                  onClick={() => {
-                    setEnabledFor(contextMenu.name, true);
-                    setContextMenu(null);
-                  }}
-                >
-                  <IconPlay size={14} />
-                  Enable
-                </button>
-              )}
-            </div>
+            <ContextMenu x={menu.x} y={menu.y}>
+              <button
+                className={`context-menu-item ${app.enabled ? "danger" : ""}`}
+                onClick={() => {
+                  setEnabledFor(app.id, !app.enabled);
+                  close();
+                }}
+              >
+                {app.enabled ? <IconProhibit size={14} /> : <IconPlay size={14} />}
+                {app.enabled ? "Disable" : "Enable"}
+              </button>
+            </ContextMenu>
           );
         })()}
     </>

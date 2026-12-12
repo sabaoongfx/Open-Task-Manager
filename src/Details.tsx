@@ -1,33 +1,26 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ProcessInfo } from "./types";
 import { formatBytes } from "./format";
-import { IconProhibit, IconRunNewTask, IconSearch } from "./icons";
+import { IconProhibit, IconRunNewTask } from "./icons";
 import { ProcIcon } from "./appIcons";
+import { matchesProcess } from "./search";
+import ContextMenu, { useContextMenu } from "./ContextMenu";
 
 type SortKey = "name" | "pid" | "status" | "user_name" | "cpu_usage" | "memory";
 
 export default function DetailsPane({
   processes,
+  filter,
   onEndTask,
 }: {
   processes: ProcessInfo[];
+  filter: string;
   onEndTask: (pids: number[]) => Promise<void>;
 }) {
-  const [filter, setFilter] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDesc, setSortDesc] = useState(false);
   const [selectedPid, setSelectedPid] = useState<number | null>(null);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; pid: number } | null>(null);
-
-  useEffect(() => {
-    if (!contextMenu) return;
-    function close() {
-      setContextMenu(null);
-    }
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [contextMenu]);
+  const { menu, open, close } = useContextMenu<number>();
 
   function toggleSort(key: SortKey) {
     if (key === sortKey) {
@@ -43,7 +36,7 @@ export default function DetailsPane({
     return <span className="sort-arrow">{sortDesc ? "▼" : "▲"}</span>;
   }
 
-  const filtered = processes.filter((p) => p.name.toLowerCase().includes(filter.toLowerCase()));
+  const filtered = processes.filter((p) => matchesProcess(p, filter));
   const dir = sortDesc ? -1 : 1;
   const sorted = [...filtered].sort((a, b) => {
     if (sortKey === "name") return a.name.localeCompare(b.name) * dir;
@@ -54,12 +47,12 @@ export default function DetailsPane({
     return (a.memory - b.memory) * dir;
   });
 
-  const selectedProcess = processes.find((p) => p.pid === selectedPid) ?? null;
+  const selectedProcess = filtered.find((p) => p.pid === selectedPid) ?? null;
 
   async function endTask(pid: number) {
     await onEndTask([pid]);
     setSelectedPid(null);
-    setContextMenu(null);
+    close();
   }
 
   return (
@@ -80,21 +73,8 @@ export default function DetailsPane({
             <IconProhibit size={20} />
             End task
           </button>
-          <button className="icon-btn" onClick={() => setShowSearch(!showSearch)} aria-label="Search">
-            <IconSearch size={16} />
-          </button>
         </div>
       </div>
-
-      {showSearch && (
-        <input
-          className="search"
-          autoFocus
-          placeholder="Filter processes..."
-          value={filter}
-          onChange={(e) => setFilter(e.currentTarget.value)}
-        />
-      )}
 
       <div className="process-table">
         <div className="table-head">
@@ -126,10 +106,8 @@ export default function DetailsPane({
               className={`row ${selectedPid === p.pid ? "selected" : ""}`}
               onClick={() => setSelectedPid(p.pid)}
               onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
                 setSelectedPid(p.pid);
-                setContextMenu({ x: e.clientX, y: e.clientY, pid: p.pid });
+                open(e, p.pid);
               }}
             >
               <div className="col col-name">
@@ -147,17 +125,13 @@ export default function DetailsPane({
         </div>
       </div>
 
-      {contextMenu && (
-        <div
-          className="context-menu"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button className="context-menu-item danger" onClick={() => endTask(contextMenu.pid)}>
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y}>
+          <button className="context-menu-item danger" onClick={() => endTask(menu.target)}>
             <IconProhibit size={14} />
             End task
           </button>
-        </div>
+        </ContextMenu>
       )}
     </>
   );

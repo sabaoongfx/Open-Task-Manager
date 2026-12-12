@@ -3,12 +3,16 @@ import type { SystemStats } from "./types";
 import { formatGB, formatHz, formatRate, formatUptime } from "./format";
 
 export const HISTORY_LEN = 60;
+/** How often a snapshot is taken, and so how far apart two points on a graph are. */
+export const POLL_MS = 1500;
 
 export interface PerfHistory {
   cpu: number[];
   memory: number[];
   disk: number[];
   network: number[];
+  /** One series per logical processor. */
+  cores: number[][];
 }
 
 type MetricKey = "cpu" | "memory" | "disk" | "network";
@@ -80,7 +84,7 @@ function BigChart({
         {line && <path d={line} fill="none" stroke={color} strokeWidth={2} />}
       </svg>
       <div className="perf-chart-axis-bottom">
-        <span>60 seconds</span>
+        <span>{(HISTORY_LEN * POLL_MS) / 1000} seconds</span>
         <span>0</span>
       </div>
     </div>
@@ -192,7 +196,19 @@ export default function PerformancePane({
 
           {selected === "cpu" && (
             <>
-              <BigChart data={history.cpu} max={100} color="#0ea5e9" topLabel="% Utilization" maxLabel="100%" />
+              {/* One graph per logical processor; the total is in the CPU tile and Utilization below. */}
+              <div className="perf-core-grid">
+                {(stats?.cpu_cores ?? []).map((usage, i) => (
+                  <BigChart
+                    key={i}
+                    data={history.cores[i] ?? []}
+                    max={100}
+                    color="#0ea5e9"
+                    topLabel={`CPU ${i} · ${usage.toFixed(0)}%`}
+                    maxLabel="100%"
+                  />
+                ))}
+              </div>
               <div className="perf-stat-grid">
                 <StatBlock label="Utilization" value={stats ? `${stats.cpu_usage.toFixed(0)}%` : "…"} />
                 <StatBlock label="Speed" value={stats ? formatHz(stats.cpu_info.frequency_mhz) : "…"} />
@@ -207,24 +223,6 @@ export default function PerformancePane({
                 />
                 <StatBlock label="Up time" value={stats ? formatUptime(stats.uptime_secs) : "…"} />
               </div>
-              {stats && stats.cpu_cores.length > 0 && (
-                <>
-                  <h3 className="perf-section-title">Logical processors</h3>
-                  <div className="perf-core-grid">
-                    {stats.cpu_cores.map((usage, i) => (
-                      <div className="perf-core" key={i}>
-                        <div className="perf-core-head">
-                          <span>CPU {i}</span>
-                          <span>{usage.toFixed(0)}%</span>
-                        </div>
-                        <div className="perf-core-track">
-                          <div className="perf-core-fill" style={{ width: `${Math.min(100, usage)}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
             </>
           )}
 

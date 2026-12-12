@@ -77,14 +77,14 @@ export function mockServices(): ServiceInfo[] {
 
 export function mockStartupApps(): StartupAppInfo[] {
   return [
-    { name: "Google Chrome", publisher: "Google LLC", enabled: true },
-    { name: "Microsoft Edge", publisher: "Microsoft Corporation", enabled: true },
-    { name: "Spotify", publisher: "Spotify AB", enabled: true },
-    { name: "Visual Studio Code", publisher: "Microsoft Corporation", enabled: false },
-    { name: "Steam", publisher: "Valve Corporation", enabled: false },
-    { name: "Discord", publisher: "Discord Inc.", enabled: true },
-    { name: "OneDrive", publisher: "Microsoft Corporation", enabled: true },
-    { name: "NVIDIA GeForce Experience", publisher: "NVIDIA Corporation", enabled: false },
+    { id: "Google Chrome", name: "Google Chrome", publisher: "Google LLC", enabled: true },
+    { id: "Microsoft Edge", name: "Microsoft Edge", publisher: "Microsoft Corporation", enabled: true },
+    { id: "Spotify", name: "Spotify", publisher: "Spotify AB", enabled: true },
+    { id: "Visual Studio Code", name: "Visual Studio Code", publisher: "Microsoft Corporation", enabled: false },
+    { id: "Steam", name: "Steam", publisher: "Valve Corporation", enabled: false },
+    { id: "Discord", name: "Discord", publisher: "Discord Inc.", enabled: true },
+    { id: "OneDrive", name: "OneDrive", publisher: "Microsoft Corporation", enabled: true },
+    { id: "NVIDIA GeForce Experience", name: "NVIDIA GeForce Experience", publisher: "NVIDIA Corporation", enabled: false },
   ];
 }
 
@@ -96,6 +96,7 @@ export function mockSnapshot(): Snapshot {
     memory: Math.max(0, p.baseMem + (Math.random() - 0.5) * p.baseMem * 0.05),
     disk_bytes_per_sec: Math.max(0, p.baseDisk + (Math.random() - 0.5) * (p.baseDisk || 1) * 0.6),
     status: "Running",
+    publisher: mockPublisher(p.name),
     user_name: p.user,
   }));
 
@@ -257,4 +258,11 @@ export async function mockDiskScan(path: string | null): Promise<DiskScan> {
 
 export function mockDiskScanProgress(): number {
   return mockScanFiles;
+}
+
+function mockPublisher(name: string): string | null {
+  if (name.startsWith("Google")) return "Google LLC";
+  if (name.startsWith("Microsoft") || name === "Visual Studio Code") return "Microsoft Corporation";
+  if (name === "Spotify") return "Spotify AB";
+  return null;
 }

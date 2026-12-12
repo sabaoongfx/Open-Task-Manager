@@ -1,4 +1,8 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+// Use the system Chromium where there is one; elsewhere Playwright's own browser.
+const systemChromium = "/usr/bin/chromium";
 
 export default defineConfig({
   testDir: "./tests",
@@ -9,7 +13,7 @@ export default defineConfig({
     baseURL: "http://localhost:1420",
     trace: "on-first-retry",
     launchOptions: {
-      executablePath: "/usr/bin/chromium",
+      executablePath: existsSync(systemChromium) ? systemChromium : undefined,
     },
   },
   webServer: {

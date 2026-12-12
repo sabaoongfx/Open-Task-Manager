@@ -2,23 +2,29 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri, mockServices } from "./mockData";
 import type { ServiceInfo } from "./types";
-import { IconPlay, IconProhibit, IconRunNewTask, IconSearch } from "./icons";
+import { isReadOnlyList } from "./platform";
+import ContextMenu, { useContextMenu } from "./ContextMenu";
+import { IconPlay, IconProhibit, IconRunNewTask } from "./icons";
 
 // System and user units can share a name, so a row is identified by scope + name.
 const keyOf = (s: ServiceInfo) => `${s.scope}/${s.name}`;
 
-export default function ServicesPane() {
-  const [services, setServices] = useState<ServiceInfo[]>([]);
+export default function ServicesPane({ filter }: { filter: string }) {
+  const [services, setServices] = useState<ServiceInfo[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [filter, setFilter] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; key: string } | null>(null);
+  const { menu, open, close } = useContextMenu<string>();
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const list = isTauri() ? await invoke<ServiceInfo[]>("get_services") : mockServices();
-      if (!cancelled) setServices(list);
+      try {
+        const list = isTauri() ? await invoke<ServiceInfo[]>("get_services") : mockServices();
+        if (!cancelled) setServices(list);
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) setFailed(true);
+      }
     }
     load();
     return () => {
@@ -26,26 +32,20 @@ export default function ServicesPane() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!contextMenu) return;
-    function close() {
-      setContextMenu(null);
-    }
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [contextMenu]);
+  const readOnly = isReadOnlyList();
+  const list = services ?? [];
 
   // UI-only for now: Start/Stop never reach systemd (see README roadmap).
   function setRunning(key: string, running: boolean) {
     setServices((prev) =>
-      prev.map((s) => (keyOf(s) === key ? { ...s, status: running ? "Running" : "Stopped" } : s))
+      prev && prev.map((s) => (keyOf(s) === key ? { ...s, status: running ? "Running" : "Stopped" } : s))
     );
   }
 
-  const failedCount = services.filter((s) => s.status === "Failed").length;
+  const failedCount = list.filter((s) => s.status === "Failed").length;
 
-  const filtered = services.filter((s) => {
-    const q = filter.toLowerCase();
+  const filtered = list.filter((s) => {
+    const q = filter.trim().toLowerCase();
     return (
       s.name.toLowerCase().includes(q) ||
       s.description.toLowerCase().includes(q) ||
@@ -68,21 +68,8 @@ export default function ServicesPane() {
             <IconRunNewTask size={20} />
             Run new task
           </button>
-          <button className="icon-btn" onClick={() => setShowSearch(!showSearch)} aria-label="Search">
-            <IconSearch size={16} />
-          </button>
         </div>
       </div>
-
-      {showSearch && (
-        <input
-          className="search"
-          autoFocus
-          placeholder="Filter services..."
-          value={filter}
-          onChange={(e) => setFilter(e.currentTarget.value)}
-        />
-      )}
 
       <div className="process-table">
         <div className="table-head">
@@ -93,7 +80,9 @@ export default function ServicesPane() {
           <div className="col-spacer" />
         </div>
         <div className="table-body">
-          {services.length === 0 && <div className="empty-hint">Loading services…</div>}
+          {failed && <div className="empty-hint">Couldn't load services.</div>}
+          {!failed && services === null && <div className="empty-hint">Loading services…</div>}
+          {services?.length === 0 && <div className="empty-hint">No services found.</div>}
           {filtered.map((s) => {
             const key = keyOf(s);
             return (
@@ -102,10 +91,8 @@ export default function ServicesPane() {
                 className={`row ${selected === key ? "selected" : ""}`}
                 onClick={() => setSelected(key)}
                 onContextMenu={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
                   setSelected(key);
-                  setContextMenu({ x: e.clientX, y: e.clientY, key });
+                  open(e, key);
                 }}
               >
                 <div className="col col-name">{s.name}</div>
@@ -119,41 +106,24 @@ export default function ServicesPane() {
         </div>
       </div>
 
-      {contextMenu &&
+      {menu && !readOnly &&
         (() => {
-          const svc = services.find((s) => keyOf(s) === contextMenu.key);
+          const svc = list.find((s) => keyOf(s) === menu.target);
           if (!svc) return null;
           const running = svc.status === "Running";
           return (
-            <div
-              className="context-menu"
-              style={{ top: contextMenu.y, left: contextMenu.x }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {running ? (
-                <button
-                  className="context-menu-item danger"
-                  onClick={() => {
-                    setRunning(contextMenu.key, false);
-                    setContextMenu(null);
-                  }}
-                >
-                  <IconProhibit size={14} />
-                  Stop
-                </button>
-              ) : (
-                <button
-                  className="context-menu-item"
-                  onClick={() => {
-                    setRunning(contextMenu.key, true);
-                    setContextMenu(null);
-                  }}
-                >
-                  <IconPlay size={14} />
-                  Start
-                </button>
-              )}
-            </div>
+            <ContextMenu x={menu.x} y={menu.y}>
+              <button
+                className={`context-menu-item ${running ? "danger" : ""}`}
+                onClick={() => {
+                  setRunning(menu.target, !running);
+                  close();
+                }}
+              >
+                {running ? <IconProhibit size={14} /> : <IconPlay size={14} />}
+                {running ? "Stop" : "Start"}
+              </button>
+            </ContextMenu>
           );
         })()}
     </>

@@ -9,9 +9,33 @@
 <meta name="description" content="One search box, a CPU graph for every processor, Services and Startup apps on Windows, and a window that appears sooner.">
 <link rel="canonical" href="https://otm.sabaoon.dev/blog/open-task-manager-0-6-whats-new/">
 <meta property="og:type" content="article"><meta property="og:title" content="What&rsquo;s New in Open Task Manager 0.6">
+<meta property="og:description" content="One search box, a CPU graph for every processor, Services and Startup apps on Windows, and a window that appears sooner.">
 <meta property="og:url" content="https://otm.sabaoon.dev/blog/open-task-manager-0-6-whats-new/">
 <meta property="og:image" content="https://otm.sabaoon.dev/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Open Task Manager", "item": "https://otm.sabaoon.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://otm.sabaoon.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "What's New in Open Task Manager 0.6", "item": "https://otm.sabaoon.dev/blog/open-task-manager-0-6-whats-new/"}]}</script>
+<style>
+.demo{margin:22px 0;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;font-size:13.5px}
+.demo[hidden]{display:none}
+.demo-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.demo input{flex:1;min-width:180px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px 10px}
+.demo button{font:inherit;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px 12px;cursor:pointer}
+.demo button:disabled{opacity:.45;cursor:default}
+.demo button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.demo :focus-visible{outline:2px solid #0078d4;outline-offset:1px}
+.demo-scroll{height:246px;overflow:auto}
+article .demo table{display:table;width:100%;margin:0;border-collapse:collapse;font-size:13.5px}
+article .demo th,article .demo td{border:0;border-bottom:1px solid var(--border);padding:7px 12px;text-align:left;white-space:nowrap;background:none}
+article .demo th{font-weight:600;color:var(--ink-muted)}
+article .demo tr[aria-selected="true"] td{background:rgba(0,120,212,.18)}
+.demo tbody.pick tr{cursor:pointer}
+.demo td button{all:unset;cursor:pointer;display:block;width:100%}
+.demo-graphs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+.demo-graphs svg{display:block;width:100%;height:64px;border:1px solid #2f86c9;border-radius:3px;background:rgba(47,134,201,.06)}
+.demo-graphs span{display:block;font-size:11.5px;color:var(--ink-muted);margin-top:2px}
+.demo figcaption{padding:8px 12px;border-top:1px solid var(--border);font-size:12.5px;color:var(--ink-muted)}
+.demo-total{margin-left:auto;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+@media (max-width:520px){.demo-graphs{grid-template-columns:repeat(2,1fr)}article .demo .wide{display:none}}
+</style>
 </head><body>
 <div class="topbar">
   <a class="brand" href="/" aria-label="Open Task Manager home">
@@ -35,24 +59,57 @@
   <article>
     <p class="eyebrow">announcement</p>
     <h1>What&rsquo;s New in Open Task Manager 0.6</h1>
-    <p class="meta">2026-12-13 &middot; sabaoongfx &middot; 3 min read</p>
+    <p class="meta">2026-12-13 &middot; sabaoongfx &middot; 4 min read</p>
 
-    <p>Open Task Manager 0.6.0 is out. It makes finding a process quicker, shows what each processor is doing over time, and fills in two pages that were empty on Windows.</p>
+    <p>Open Task Manager 0.6.0 is out, and most of it is about finding the thing that is slowing your computer down. You can search from the top of the window, watch each processor separately, and see your services and startup apps on Windows. You can try the first three below without installing anything.</p>
 
     <h2>One search box</h2>
-    <p>The search box now sits at the top of the window and stays there. Type part of a process&rsquo;s name or the start of its PID. On Windows you can also search by publisher, so typing <code>mozilla</code> finds Firefox and its helper processes. It filters the Processes, Details and Services pages.</p>
+    <p>The search box now sits at the top of the window and stays there. Type part of a process&rsquo;s name or the start of its PID (the number that identifies a running process). On Windows you can also search by publisher, so <code>mozilla</code> finds every Firefox process even though none of them has that word in its name. Search works on the Processes, Details and Services pages; on Services it looks through names and descriptions.</p>
     <p>Because a search hides rows, <strong>End task</strong> now only acts on processes you can still see.</p>
 
+    <figure class="demo" id="demo-search" hidden>
+      <div class="demo-bar">
+        <input type="search" placeholder="Type a name, publisher, or PID" aria-label="Search the sample processes">
+        <button type="button" class="end" disabled>End task</button>
+        <button type="button" class="reset">Reset</button>
+      </div>
+      <div class="demo-scroll"><table>
+        <thead><tr><th scope="col">Name</th><th scope="col">PID</th><th scope="col">Publisher</th><th scope="col" class="wide">Memory</th></tr></thead>
+        <tbody class="pick"></tbody>
+      </table></div>
+      <figcaption aria-live="polite"></figcaption>
+    </figure>
+
     <h2>A graph for every processor</h2>
-    <p>The CPU page used to lead with one graph for the whole processor. It now draws one history graph for each logical processor, so a single busy thread no longer disappears into the average. The total is still shown beside it, under Utilization.</p>
+    <p>The CPU page used to lead with one graph for the whole processor. That hides a common problem: a program stuck on a single thread can fill one logical processor while the total on an 8-processor machine reads about 25%. The page now draws a history graph for each logical processor, and the total is still there under Utilization.</p>
+
+    <figure class="demo" id="demo-cpu" hidden>
+      <div class="demo-bar">
+        <button type="button" class="busy" aria-pressed="false">Run a busy thread</button>
+        <button type="button" class="pause" aria-pressed="false">Pause</button>
+        <span class="demo-total"></span>
+      </div>
+      <div class="demo-graphs"></div>
+      <figcaption>Simulated load on 8 logical processors. Run a busy thread: one graph fills, while the total rises by only about 10 points.</figcaption>
+    </figure>
 
     <h2>Services and Startup apps on Windows</h2>
     <p>Until now both pages stayed on &ldquo;Loading&rdquo; forever on Windows. They now list what is really on your machine:</p>
     <ul>
-      <li><strong>Services</strong>, with whether each one is running, stopped or paused.</li>
-      <li><strong>Startup apps</strong>, from the registry and your Startup folders, with the publisher where the file provides one.</li>
+      <li><strong>Services</strong>, with each one&rsquo;s description and whether it is running, stopped or paused.</li>
+      <li><strong>Startup apps</strong>, from the registry and your Startup folders, showing whether each is enabled and who published it, where the file says.</li>
     </ul>
     <p>Both are view only for now. Store apps and scheduled tasks are not in the startup list yet, so Windows&rsquo; own Task Manager may show more entries.</p>
+
+    <figure class="demo" id="demo-lists" hidden>
+      <div class="demo-bar">
+        <button type="button" data-list="services" aria-pressed="true">Services</button>
+        <button type="button" data-list="startup" aria-pressed="false">Startup apps</button>
+      </div>
+      <div class="demo-scroll"><table><thead></thead><tbody></tbody></table></div>
+      <figcaption>Sample entries. The app lists the ones on your own computer.</figcaption>
+    </figure>
+    <p>Want the whole app? <a href="/app/">Open the full demo</a>, with sample data, in your browser.</p>
 
     <h2>A window that appears sooner</h2>
     <p>On Windows, the first CPU reading takes about half a second, and the app used to wait for it before showing anything. It now opens the window first and reads in the background. On the 4-core PC we measured, the window appeared about half a second sooner. Your numbers will differ.</p>
@@ -67,14 +124,149 @@
     <h2>What it still can&rsquo;t do</h2>
     <ul>
       <li>Starting or stopping services and enabling or disabling startup apps does not change your system yet.</li>
-      <li>On Windows, many processes are listed as &ldquo;Unknown&rdquo; on the Users page. Don&rsquo;t press Disconnect on that group: it ends every process in it.</li>
+      <li>On Windows, programs started after you open the app are listed under &ldquo;Unknown&rdquo; on the Users page. Don&rsquo;t press Disconnect on that group: it ends every process in it.</li>
       <li>Services and Startup apps are still empty on macOS.</li>
       <li>Windows and macOS installers are not code-signed, so you may see a warning the first time you open them.</li>
     </ul>
 
     <h2>Get it</h2>
     <p>Download it from the <a href="/#download">download section</a>. If you installed from the apt or pacman repository, your normal update brings it in. The full list is on <a href="/releases.html#v0.6.0">What&rsquo;s new</a>, and bug reports are welcome on <a href="https://github.com/sabaoongfx/Open-Task-Manager/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+
+    <h2>Related reading</h2>
+    <ul class="related"><li><a href="/blog/cpu-usage-explained-cores-threads-percent/">CPU Usage Explained: Cores, Threads and What That Percentage Means</a></li><li><a href="/blog/services-explained-systemd-and-windows/">Services Explained: What Runs in the Background on Linux and Windows</a></li><li><a href="/blog/clean-up-startup-apps-for-faster-boot/">How to Clean Up Startup Apps for a Faster Boot (and Keep It That Way)</a></li></ul>
   </article>
 </main>
 <footer><span>Open Task Manager &middot; open source on <a href="https://github.com/sabaoongfx/Open-Task-Manager" target="_blank" rel="noopener">GitHub</a> &middot; built by <a href="https://sabaoon.dev" target="_blank" rel="noopener">sabaoon.dev</a></span></footer>
+<script>
+(function () {
+  function cells(row, values, wide) {
+    values.forEach(function (v, i) {
+      var td = row.insertCell();
+      if (i === wide) td.className = "wide";
+      td.textContent = v;
+    });
+  }
+
+  // Search: name or publisher contains the text, or the PID starts with it.
+  var search = document.getElementById("demo-search");
+  var sample = [
+    ["firefox.exe", 4120, "Mozilla Corporation", "612 MB"], ["firefox.exe", 4188, "Mozilla Corporation", "284 MB"],
+    ["Code.exe", 5312, "Microsoft Corporation", "438 MB"], ["explorer.exe", 6044, "Microsoft Corporation", "96 MB"],
+    ["msedge.exe", 7410, "Microsoft Corporation", "351 MB"], ["Spotify.exe", 8120, "Spotify AB", "203 MB"],
+    ["steam.exe", 9034, "Valve Corporation", "177 MB"], ["Discord.exe", 10288, "Discord Inc.", "319 MB"],
+    ["vlc.exe", 11764, "VideoLAN", "74 MB"], ["open-task-manager.exe", 12450, "", "58 MB"]
+  ];
+  var list = sample;
+  var input = search.querySelector("input"), end = search.querySelector(".end");
+  var body = search.querySelector("tbody"), note = search.querySelector("figcaption"), selected = null;
+  function shown() {
+    var q = input.value.trim().toLowerCase();
+    return list.filter(function (p) {
+      return !q || p[0].toLowerCase().indexOf(q) > -1 || p[2].toLowerCase().indexOf(q) > -1 || String(p[1]).indexOf(q) === 0;
+    });
+  }
+  function draw() {
+    var rows = shown();
+    body.textContent = "";
+    rows.forEach(function (p) {
+      var tr = body.insertRow(), pick = document.createElement("button");
+      tr.setAttribute("aria-selected", p[1] === selected);
+      pick.type = "button";
+      pick.textContent = p[0];
+      tr.insertCell().appendChild(pick);
+      cells(tr, [p[1], p[2], p[3]], 2);
+      tr.onclick = function () {
+        selected = p[1];
+        draw();
+        body.querySelector('[aria-selected="true"] button').focus({ preventScroll: true });
+      };
+    });
+    end.disabled = !rows.some(function (p) { return p[1] === selected; });
+    note.textContent = rows.length + " of " + list.length + " sample processes. Try \u201cmozilla\u201d, then pick a row. Nothing on your computer is touched.";
+  }
+  input.oninput = draw;
+  end.onclick = function () {
+    list = list.filter(function (p) { return p[1] !== selected; });
+    draw();
+  };
+  search.querySelector(".reset").onclick = function () {
+    list = sample;
+    selected = null;
+    input.value = "";
+    draw();
+  };
+  draw();
+  search.hidden = false;
+
+  // One graph per processor.
+  var cpu = document.getElementById("demo-cpu");
+  var busy = cpu.querySelector(".busy"), pause = cpu.querySelector(".pause"), total = cpu.querySelector(".demo-total");
+  var cores = [];
+  function level(i) {
+    return busy.getAttribute("aria-pressed") === "true" && i === 2 ? 96 + Math.random() * 4 : 6 + Math.random() * 20;
+  }
+  for (var i = 0; i < 8; i++) {
+    var box = document.createElement("div");
+    box.innerHTML = '<svg viewBox="0 0 59 100" preserveAspectRatio="none" aria-hidden="true"><path fill="rgba(47,134,201,.22)" stroke="#2f86c9" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span></span>';
+    cpu.querySelector(".demo-graphs").appendChild(box);
+    var history = [];
+    for (var j = 0; j < 60; j++) history.push(level(i));
+    cores.push({ history: history, path: box.querySelector("path"), label: box.querySelector("span") });
+  }
+  function plot() {
+    var sum = 0;
+    cores.forEach(function (c, i) {
+      var now = c.history[c.history.length - 1];
+      sum += now;
+      c.path.setAttribute("d", "M0 101" + c.history.map(function (v, x) { return "L" + x + " " + (100 - v).toFixed(1); }).join("") + "L59 101Z");
+      c.label.textContent = "CPU " + i + " \u00b7 " + Math.round(now) + "%";
+    });
+    total.textContent = "Utilization " + Math.round(sum / cores.length) + "%";
+  }
+  function tick() {
+    cores.forEach(function (c, i) { c.history.shift(); c.history.push(level(i)); });
+    plot();
+  }
+  busy.onclick = function () { busy.setAttribute("aria-pressed", busy.getAttribute("aria-pressed") !== "true"); tick(); };
+  pause.onclick = function () {
+    var on = pause.getAttribute("aria-pressed") !== "true";
+    pause.setAttribute("aria-pressed", on);
+    pause.textContent = on ? "Resume" : "Pause";
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) pause.onclick();
+  setInterval(function () { if (pause.getAttribute("aria-pressed") !== "true" && !document.hidden) tick(); }, 700);
+  plot();
+  cpu.hidden = false;
+
+  // Services and Startup apps.
+  var lists = document.getElementById("demo-lists");
+  var data = {
+    services: [["Name", "Description", "Status"],
+      ["Audiosrv", "Windows Audio", "Running"], ["BITS", "Background Intelligent Transfer Service", "Stopped"],
+      ["Dhcp", "DHCP Client", "Running"], ["Dnscache", "DNS Client", "Running"], ["Spooler", "Print Spooler", "Running"],
+      ["WSearch", "Windows Search", "Running"], ["wuauserv", "Windows Update", "Stopped"]],
+    startup: [["Name", "Publisher", "Status"],
+      ["Discord", "Discord Inc.", "Enabled"], ["OneDrive", "Microsoft", "Enabled"], ["Spotify", "Spotify AB", "Disabled"],
+      ["Steam", "Valve", "Enabled"], ["Windows Security notification icon", "Microsoft", "Enabled"]]
+  };
+  var tabs = lists.querySelectorAll("[data-list]");
+  function fill(name) {
+    var head = lists.querySelector("thead"), rows = lists.querySelector("tbody");
+    head.textContent = rows.textContent = "";
+    data[name].forEach(function (values, n) {
+      var tr = (n ? rows : head).insertRow();
+      values.forEach(function (v, i) {
+        var cell = document.createElement(n ? "td" : "th");
+        if (i === 1) cell.className = "wide";
+        cell.textContent = v;
+        tr.appendChild(cell);
+      });
+    });
+    tabs.forEach(function (t) { t.setAttribute("aria-pressed", t.dataset.list === name); });
+  }
+  tabs.forEach(function (t) { t.onclick = function () { fill(t.dataset.list); }; });
+  fill("services");
+  lists.hidden = false;
+})();
+</script>
 </body></html>

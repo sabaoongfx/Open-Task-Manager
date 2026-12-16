@@ -21,6 +21,8 @@ cargo test --workspace       # Rust tests: otm-core (process names/threads/CPU s
                              #   per-core CPU and disk read/write, get_services incl. failed units,
                              #   get_startup_apps, the disk scanner on a temp tree)
                              #   + otm (formatting, TestBackend renders of every tab, a Disk usage scan)
+                             # Always run the whole workspace: testing otm-core alone once let a
+                             #   broken otm build reach main.
 cargo check --workspace      # fast Rust compile check
 # If that fails in src-tauri's build script with a path under an old checkout location, the cached
 # build outputs are stale: `cargo clean -p tauri -p tauri-build -p open-task-manager`, then retry.
@@ -40,9 +42,13 @@ The root `Cargo.toml` is a workspace (one shared `Cargo.lock` and `target/` at t
 All system data collection lives in **`core/` (`otm-core`)**: the `Monitor` struct (owns the
 `sysinfo` handles and the rate/App-history state; `snapshot()`, `kill_process()`,
 `reset_app_history()`) plus `get_services()`/`get_startup_apps()` and the serialized types.
-`src-tauri/src/lib.rs` is only thin `#[tauri::command]` wrappers around it (`Mutex<Monitor>`
-as Tauri state), and **`tui/` (`otm` binary, ratatui + crossterm)** calls the same functions
+`src-tauri/src/lib.rs` is only thin `#[tauri::command]` wrappers around it, and **`tui/` (`otm` binary, ratatui + crossterm)** calls the same functions
 directly. Put new backend logic in `core/`, then expose it from both frontends.
+
+On Windows the first CPU reading in a process takes about 500 ms, so the GUI creates the `Monitor`
+on a background thread (state is `Arc<Mutex<Option<Monitor>>>`) and `get_snapshot`, `get_services`
+and `get_startup_apps` are async with `spawn_blocking`. Don't move that work back to the main
+thread: the window waits for it.
 
 `tui/` is structured as `app.rs` (state + key/mouse handling), `views.rs` (one table-builder
 per tab, mirroring each GUI pane's grouping/columns), `ui.rs` (rendering), `format.rs`
@@ -69,6 +75,10 @@ Processes/Performance/App history data flows through one poll loop in `App.tsx` 
 `get_snapshot` invoke every 1.5s, feeding `processes`/`stats`/`appHistory` state that's passed
 down as props). Startup apps and Services instead self-fetch once on mount via their own
 one-shot commands (`get_startup_apps`, `get_services`) since that data doesn't need 1.5s polling.
+One search box in `App.tsx` passes `filter` to Processes, Details and Services (`SEARCHABLE_TABS`).
+Processes and Details match with `matchesProcess` (`src/search.ts`: name or publisher contains,
+PID starts with); Services matches name, description and scope. End task only acts on rows the
+search still shows.
 Disk usage (`DiskUsage.tsx`) scans the home folder the first time its tab opens, then only when
 the user presses Scan. `App.tsx` keeps that pane mounted (hidden) after its first visit instead
 of unmounting it like the other tabs, so a running scan and its open folders survive tab
@@ -82,19 +92,27 @@ first time its Disk usage tab opens, rooted at the working directory.
 
 ### Real vs. mock data per tab
 
-Only Processes/Performance/Details/Users are backed by real `sysinfo` data end-to-end, plus
-Disk usage (a real, read-only filesystem walk; it never deletes anything). Startup
-apps (real `.desktop` autostart entries) and Services (real `systemctl` output, Linux only) are real
-reads but their Enable/Disable/Start/Stop actions only mutate local component state — they do not
-touch the real system (`kill_process`/task-ending is the only real system mutation the app
-performs). App history's CPU time is real and live but resets on restart (no persistence). See
-`README.md`'s Roadmap section for what's intentionally left as UI-only.
+Processes/Performance/Details/Users are backed by real `sysinfo` data end-to-end, plus Disk usage
+(a real, read-only filesystem walk; it never deletes anything). Startup apps and Services are real
+reads on Linux and Windows. No tab changes them: on Linux the Enable/Disable/Start/Stop actions only
+mutate local component state, and the Windows app hides them (`isReadOnlyList`, `src/platform.ts`).
+Task-ending (`kill_process`) is the only real system mutation the app performs. App history's CPU
+time is real and live but resets on restart (no persistence). See `README.md`'s Roadmap section for
+what's intentionally left as UI-only.
 
-`get_services` and `get_startup_apps` in `core/src/lib.rs` are `#[cfg(target_os = "linux")]` with an
-empty-Vec fallback on other platforms — on Windows/macOS those two tabs will show nothing when
-run as the real Tauri app (mock data still works everywhere since it doesn't hit the OS).
+`get_services` and `get_startup_apps` have a Linux version in `core/src/lib.rs`, a Windows version
+in `core/src/{services,startup}.rs` and an empty-Vec fallback elsewhere, so both tabs are empty in
+the real app on macOS. Windows services come from the Service Control Manager (scope "System";
+"Running", "Stopped" or "Paused"). Windows startup apps come from the `Run` registry keys and the
+Startup folders, with on/off read from `StartupApproved`; Store apps and scheduled tasks are not
+listed. `ProcessInfo::publisher` is the company name in the executable's version resource
+(`core/src/publisher.rs`, Windows only, cached per path).
 
-`get_services` asks the system manager and the user manager (`systemctl --user`) twice each: once for
+Known on Windows, and left as is by the owner: processes started after the app have no user name, so
+the Users tab lists them as "Unknown", and its Disconnect ends every process in a group without
+asking.
+
+On Linux, `get_services` asks the system manager and the user manager (`systemctl --user`) twice each: once for
 `--type=service --all`, once for `--state=failed` (any unit type, so failed timers and mounts show
 too). Results are merged by unit name, a failed unit wins, and each `ServiceInfo` carries `scope`
 ("System" or "User") and `status` ("Running", "Stopped" or "Failed"). The list is sorted failed first,
@@ -120,14 +138,15 @@ division. `otm`'s CPU heat thresholds are whole-CPU too (2.5% / 12.5%), and `tui
 numbers are written in the same units.
 
 The per-core figures are separate: `SystemStats::cpu_cores` holds each logical processor's own
-utilization (0-100, in CPU order), shown as bars on the GUI's Performance tab and as block characters
-in the TUI's System panel. Disk figures: `disk_bytes_per_sec` is read plus written bytes, and
+utilization (0-100, in CPU order), shown as one history graph per processor on the GUI's Performance
+tab (60 samples at 1.5s, so 90 seconds) and as block characters in the TUI's System panel. Disk figures: `disk_bytes_per_sec` is read plus written bytes, and
 `disk_read_bytes_per_sec` / `disk_write_bytes_per_sec` split the same per-process sums, so the two
 always add up to the total.
 
 **`SystemStats` has a struct literal in three places, and all three must gain any new field:**
 `core/src/lib.rs` (the real snapshot), `src/mockData.ts` (browser dev and Playwright) and
-`tui/src/demo.rs` (the website's TUI screens). Mirror the field in `src/types.ts` too.
+`tui/src/demo.rs` (the website's TUI screens). Mirror the field in `src/types.ts` too. `ProcessInfo`
+is the same: `tui/src/demo.rs` builds it by hand.
 
 Process icons (`src/appIcons.tsx`) are Simple Icons SVGs (CC0) in `src/assets/brand-icons/`,
 matched to process names by `RULES`, with brand colors in `HEX_BY_SLUG` (from Simple Icons'
@@ -149,23 +168,18 @@ rendering, and average several runs (single runs vary by 2x). Measured 0.4.0 -> 
 Wayland (4 cores): visible ~17% -> ~8% of one core, minimized ~26% -> 0.1%, ~340 MB PSS. Tried and dropped
 (no measurable gain): `content-visibility: auto` on table rows.
 
-### Shared UI conventions are copy-pasted per tab, not abstracted
+### Shared UI conventions
 
-`Details.tsx`, `Services.tsx`, `StartupApps.tsx`, and the Processes view in `App.tsx` each
-re-implement the same two patterns rather than sharing a component:
-- The `.process-table` / `.table-head` / `.table-body` / `.row` / `.col` CSS class family
-  (`App.css`) for every table in the app, including the non-process tabs.
-- A local `contextMenu` state + `useEffect` `window.addEventListener("click", close)` for
-  right-click menus (`.context-menu` / `.context-menu-item` classes).
-
-This duplication is intentional (kept these small and independent rather than introducing a
-shared abstraction two features in) — match the existing pattern when adding a table or a
-context menu rather than inventing a new one.
+`Processes.tsx`, `Details.tsx`, `Services.tsx` and `StartupApps.tsx` share the right-click menu
+(`useContextMenu` and `ContextMenu` in `src/ContextMenu.tsx`; Disk usage has its own). Their tables
+are not a shared component: each uses the `.process-table` / `.table-head` / `.table-body` /
+`.row` / `.col` CSS classes (`App.css`). That duplication is intentional, so match the existing
+pattern when adding a table.
 
 ### The scrollbar-width CSS variable
 
-`App.tsx` measures the real scrollbar width on mount (a hidden throwaway `div`) and sets it as
-`--scrollbar-width` on `.process-table`. `.row`/`.group-header` use it in a `margin-right: calc(-20px - var(--scrollbar-width, 0px))` to make row backgrounds reach the card's true right
+`measureScrollbarWidth` (`src/scrollbar.ts`, a hidden throwaway `div`) gets the real scrollbar width
+on mount, and it is set as `--scrollbar-width` on `.process-table`. `.row`/`.group-header` use it in a `margin-right: calc(-20px - var(--scrollbar-width, 0px))` to make row backgrounds reach the card's true right
 edge despite `.table-body`'s vertical scrollbar eating into the layout width. Without this,
 row highlights visibly stop short of the card edge. `.process-table`/`.table-body` also need
 `overflow-x: hidden` explicitly — leaving it unset lets it silently compute to `auto` whenever
@@ -308,6 +322,27 @@ The site is hosted on Cloudflare as a Worker with static assets (Pages is now pa
 redirects `/releases.html` -> `/releases`), so canonical URLs and the sitemap use the
 extensionless form, while in-page links stay `releases.html` so a plain static server still works.
 The site moved here from Vercel after hitting Vercel's limits.
+A failing Vercel check on a PR comes from that blocked account, not from the code.
+
+The saved Cloudflare login expires; only the owner can renew it (`npx wrangler login` in an
+interactive terminal). After deploying, check a changed page on the live site: merging a PR and
+cutting a release both leave the site as it was.
+
+### Logo, screenshots and link preview
+
+The artwork is `public/open task manager.svg`: a 512x398 mark on a transparent square. Only the
+yellow layer draws the bottom corners and the lower layers stop inside it; where edges coincided,
+colour fringed past the corners. The same shapes are copied inline into the website's page headers
+and `website/favicon.svg`, so change all of them together. After editing the source, run
+`npx tauri icon "public/open task manager.svg"`, copy `src-tauri/icons/icon.ico` to
+`website/favicon.ico` and the SVG to `website/app/`.
+
+`docs/screenshot-processes.png`, `docs/screenshot-performance.png` (also used by the AppStream
+file) and `website/og.png` are pictures of the web demo with its mock data. Retake them when the
+interface changes.
+
+A blog post can carry live demos as inline HTML, CSS and script with made-up data (see
+`blog/open-task-manager-0-6-whats-new/`). Keep them hidden until the script runs.
 
 ### Linux packaging (`packaging/`, `.github/workflows/publish-linux.yaml`)
 
@@ -381,6 +416,11 @@ don't rename those files.
 
 ### Dependencies and action pins
 
+The `tauri` crate and `@tauri-apps/api` must be on the same minor version or Tauri refuses to
+build, so `package.json` pins the npm side with `~`; move both together. Pushes and PRs run no
+workflows (only `v*` tags, manual runs and published releases do), so build and test locally, and
+remember that Linux and macOS are first compiled by the release run.
+
 `.github/dependabot.yaml` opens weekly update PRs for GitHub Actions, Cargo (the root workspace
 covers `core`, `tui` and `src-tauri`) and npm, with minor and patch updates grouped. Workflows pin
 actions to a major tag (`@v7`), except `tauri-apps/tauri-action`, which is pinned to
@@ -397,17 +437,12 @@ so check the next release's run after merging an action bump.
 2. Push a `v*` tag. `.github/workflows/release.yaml` builds every installer into a **draft** GitHub
    release, then a second job attaches standalone `otm` archives for each platform.
 3. Publish the draft. That triggers `publish-linux.yaml` (apt/pacman repos on Pages, AUR).
+4. Rebuild `website/app/` if `src/` changed (best done in the version-bump PR), then deploy the
+   site with `npx wrangler deploy` from an up-to-date `main`.
 
-How a release was cut (0.5.0): the version bump and release notes went through a PR into `main`
+How a release was cut (0.6.0): the version bump and release notes went through a PR into `main`
 (`gh pr create`, then `gh pr merge --merge --delete-branch`). The tag was pushed from the merged
-`main` commit, not from the PR branch, so it points at what's on `main`.
-
-**Status of 0.5.0 (tagged 2026-11-26): in progress.** The `v0.5.0` tag is pushed and PR #9 is merged.
-Still to do, in order: watch the `release.yaml` run for that tag (`gh run list --workflow release.yaml`)
-and check it succeeds, since it's the first run with the bumped `tauri-action` (`action-v1.0.0`) and
-the new `actions/*` majors; review the draft release and its assets; publish the draft, which starts
-`publish-linux.yaml`; then check the apt repo (`KEY.asc` and the `.sources` file) and the pacman repo
-on a clean machine. Until the draft is published, apt and pacman users still get 0.4.2.
+`main` commit, not from the PR branch, so it points at what's on `main`. The draft had 25 assets.
 
 Every installer and `otm` archive is also uploaded under a **versionless** name
 (`Open-Task-Manager-x64-setup.exe`, `-x64.msi`, `-aarch64.dmg`, `-x64.dmg`, `-amd64.deb`,

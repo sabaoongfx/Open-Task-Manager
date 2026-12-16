@@ -357,10 +357,12 @@ don't rename those files.
 
 - **apt, pacman**: live, self-hosted on GitHub Pages (above).
 - **AUR**: ready but unpublished; waiting for AUR account registration to reopen.
-- **AppImage catalog** (`AppImage/appimage.github.io`): ready to submit (AppImages carry
-  metainfo since v0.4.0) as a one-line `data/Open-Task-Manager` file containing the repo URL. The
-  owner opens that PR, not Claude. appimagehub.com is a separate Pling/OpenDesktop store with manual
-  listing.
+- **AppImage catalog** (`AppImage/appimage.github.io`): submitted 2026-12-16 as
+  AppImage/appimage.github.io#13732 (from the owner's fork, opened with their approval), a
+  one-line `data/Open_Task_Manager` file containing the repo URL. The catalog wants `_` for the
+  blanks in the app's name, not `-`. Its test passed on v0.6.0; waiting for a maintainer to merge.
+  The catalog follows the newest release by itself, so don't resubmit for new versions.
+  appimagehub.com is a separate Pling/OpenDesktop store with manual listing.
 - **Flathub: not viable; don't write a Flathub manifest.** Flathub's rules forbid AI-generated
   or AI-assisted manifests and AI-opened submission PRs, and won't grant sandbox-escape exceptions
   (`--talk-name=org.freedesktop.Flatpak`, needed by any task manager to see host processes) when
@@ -412,7 +414,11 @@ Every installer and `otm` archive is also uploaded under a **versionless** name
 `-x86_64.rpm`, `-x86_64.AppImage`, `otm-<target>.tar.gz|.zip`). The website's and README's
 `releases/latest/download/<name>` links rely on these names, so renaming any of them breaks
 those links. The AppImage is additionally uploaded as `Open-Task-Manager-<version>-x86_64.AppImage`,
-the AppImage catalog's naming.
+the AppImage catalog's naming. Before upload, both AppImage copies are repacked with appimagetool
+to embed update information (`gh-releases-zsync|sabaoongfx|Open-Task-Manager|latest|Open-Task-Manager-x86_64.AppImage.zsync`),
+and that `.zsync` file is uploaded next to them, so AppImageUpdate can update an installed copy.
+Renaming the versionless AppImage breaks updates for existing copies too. The AppImage that
+tauri-action uploads itself (`open-task-manager_<version>_amd64.AppImage`) has no update information.
 
 Local AppImage builds fail on Arch (linuxdeploy's old `strip` and its GTK plugin's Ubuntu
 paths); CI builds them on Ubuntu 22.04. `npx tauri build --bundles deb rpm` works locally.

@@ -67,6 +67,9 @@ jobs:
       #   https://github.com/sabaoongfx/Open-Task-Manager/releases/latest/download/<name>
       # Plus Open-Task-Manager-<version>-x86_64.AppImage, the naming the AppImage catalog
       # (appimage.github.io) looks for.
+      # Both AppImage copies are repacked with update information pointing at
+      # Open-Task-Manager-x86_64.AppImage.zsync in the newest release, which is uploaded too,
+      # so AppImageUpdate and similar tools can update them.
       - name: Upload versionless copies
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
@@ -78,11 +81,29 @@ jobs:
           mkdir stable
           # copy <glob> <name>: the single bundle file matching glob, as stable/<name>
           copy() { cp "$(ls $1 | head -n 1)" "stable/$2"; }
+          # repack_appimage <glob> <name>: the AppImage matching glob, repacked with update
+          # information as stable/<name>, plus stable/<name>.zsync
+          repack_appimage() {
+            local src work
+            src=$(realpath "$(ls $1 | head -n 1)")
+            work=$(mktemp -d)
+            sudo apt-get install -y zsync
+            curl -fsSL -o "$work/appimagetool" \
+              https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+            chmod +x "$work/appimagetool"
+            (cd "$work" && "$src" --appimage-extract >/dev/null)
+            chmod -R a+rX "$work/squashfs-root"   # extraction leaves some folders 0700
+            (cd stable && ARCH=x86_64 "$work/appimagetool" --appimage-extract-and-run --no-appstream \
+              -u "gh-releases-zsync|sabaoongfx|Open-Task-Manager|latest|$2.zsync" \
+              "$work/squashfs-root" "$2")
+            test -s "stable/$2.zsync"
+          }
           case "$RUNNER_OS" in
             Linux)
               b=target/release/bundle
-              copy "$b/appimage/*.AppImage" Open-Task-Manager-x86_64.AppImage
-              copy "$b/appimage/*.AppImage" "Open-Task-Manager-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+              repack_appimage "$b/appimage/*.AppImage" Open-Task-Manager-x86_64.AppImage
+              cp stable/Open-Task-Manager-x86_64.AppImage \
+                "stable/Open-Task-Manager-${GITHUB_REF_NAME#v}-x86_64.AppImage"
               copy "$b/deb/*.deb" Open-Task-Manager-amd64.deb
               copy "$b/rpm/*.rpm" Open-Task-Manager-x86_64.rpm
               ;;

@@ -12,6 +12,7 @@ npm run build                # tsc typecheck + vite build -> dist/ (also runs au
 npm run tauri build          # release binaries + installers in target/release/bundle/ (workspace root)
 
 cargo run -p otm             # terminal UI (real data; no Node needed)
+cargo run -p otm -- disk [PATH]   # one-shot disk usage scan printed to stdout (tui/src/disk.rs)
 
 npx playwright test                          # full e2e suite (runs against mock data via a dev server Playwright starts itself)
 npx playwright test tests/processes.spec.ts   # one file
@@ -20,7 +21,8 @@ npx playwright test -g "right-click"          # by test name
 cargo test --workspace       # Rust tests: otm-core (process names/threads/CPU scale against live data,
                              #   per-core CPU and disk read/write, get_services incl. failed units,
                              #   get_startup_apps, the disk scanner on a temp tree)
-                             #   + otm (formatting, TestBackend renders of every tab, a Disk usage scan)
+                             #   + otm (formatting, TestBackend renders of every tab, a Disk usage scan,
+                             #   the `otm disk` report and exit codes)
                              # Always run the whole workspace: testing otm-core alone once let a
                              #   broken otm build reach main.
 cargo check --workspace      # fast Rust compile check
@@ -32,7 +34,13 @@ python3 -m http.server -d website 8000               # preview the static websit
 appstreamcli validate --no-net packaging/linux/io.github.sabaoongfx.OpenTaskManager.appdata.xml
 ```
 
-There is no linter configured; `npm run build`'s `tsc` step (or `npx tsc --noEmit`) is the typecheck/lint gate.
+There is no JS linter configured; `npm run build`'s `tsc` step (or `npx tsc --noEmit`) is the typecheck/lint gate.
+
+`.github/workflows/ci.yaml` runs on every PR and push to `main`: `cargo clippy --workspace --all-targets
+-- -D warnings` and `cargo test --workspace` on Linux, Clippy for `otm-core` + `otm` on Windows and
+macOS (their `cfg(windows)`/`cfg(target_os = "macos")` code never compiles on Linux; locally,
+`--target i686-pc-windows-gnu` covers the Windows side), `npm run build` + Playwright, and
+`npm audit` + `cargo audit`. Run the same Clippy command before pushing: warnings fail CI.
 
 ## Architecture
 
@@ -128,8 +136,14 @@ process's memory. `Monitor::snapshot()` drops entries whose `thread_kind()` is s
 filter the list was ~3x longer (840 entries for 301 processes) and memory totals were inflated. The
 filter also hides kernel threads (`kworker`, ...), as `htop` does by default. Linux also cuts
 process names to 15 bytes; for names exactly that long, `full_process_name()` restores them from
-the executable or, for other users' processes, `/proc/<pid>/cmdline`. `Monitor` caches the result
-by (pid, start time), so each process is looked up once, not every poll.
+the executable or, for other users' processes and for scripts (`python3 /path/long-script-name`),
+the first few words of `/proc/<pid>/cmdline`. `Monitor` caches the result by (pid, start time), so
+each process is looked up once, not every poll.
+
+`ProcessInfo::memory` on Linux is private resident memory (`RssAnon` from `/proc/<pid>/status`),
+like Windows Task Manager's private working set, not sysinfo's resident set: that counts shared
+libraries and mapped files once per process, so group totals came to over twice the real use
+(processes summed to 6.7 GiB with 3.2 GiB used; Brave alone 2.6 GiB vs 1.0 GiB private).
 
 `ProcessInfo::cpu_usage` is percent of the **whole** CPU, like Windows Task Manager (sysinfo's
 per-core value divided by the logical core count), so rows add up to the header total. App
@@ -154,6 +168,20 @@ matched to process names by `RULES`, with brand colors in `HEX_BY_SLUG` (from Si
 treats `-`/`_` as spaces so raw and prettified names both match, and results are cached per name
 because every row asks on every refresh. The app's own process ("Open Task Manager", `otm`) shows
 `public/open task manager.svg` instead, through the same cached lookup.
+
+### Content security policy
+
+`tauri.conf.json` sets a strict `csp` for release builds (only the app's own files; `img-src` also
+allows `data:`; no inline styles or scripts) and a looser `devCsp` for `tauri dev`, because Vite's
+dev server injects inline `<style>`/`<script>` and needs its HMR websocket. React `style={...}` props
+are fine under the strict policy (they're set through the CSSOM, not as inline style text). Before
+loosening the release policy, check what it blocks: serve `dist/` with the policy as a
+`Content-Security-Policy` header and click through every tab in Playwright, watching the console.
+
+`Monitor::try_new()` returns an error where sysinfo can't read the system; `otm` prints it and exits,
+and the GUI's `get_snapshot` returns it (and retries on the next poll). `Monitor::new()` panics and is
+for tests. The GUI locks the monitor through `lock()` in `src-tauri/src/lib.rs`, which recovers from
+a poisoned mutex, so one panicking snapshot doesn't break every later command.
 
 ### Keep it light
 
@@ -353,7 +381,7 @@ binaries: `tauri.conf.json`'s `beforeBundleCommand` builds `otm`, and `bundle.li
 contain both.
 
 `publish-linux.yaml` runs when a GitHub release is *published* (not when `release.yaml` creates the
-draft). Both workflow files use the `.yaml` extension. Tags containing `-` (pre-releases) are skipped entirely, since `pkgver` can't contain `-`.
+draft). All workflow files use the `.yaml` extension. Tags containing `-` (pre-releases) are skipped entirely, since `pkgver` can't contain `-`.
 It publishes one GitHub Pages site, rebuilt from scratch each release (only the newest version is
 kept), signed with one GPG key (`PACKAGES_GPG_PRIVATE_KEY` secret, UID "Open Task Manager
 packages"). The public key is published as `/KEY.asc` (ASCII-armored). `/KEY.gpg` is the same file
@@ -395,9 +423,21 @@ don't rename those files.
 - **AppImage catalog** (`AppImage/appimage.github.io`): submitted 2026-12-16 as
   AppImage/appimage.github.io#13732 (from the owner's fork, opened with their approval), a
   one-line `data/Open_Task_Manager` file containing the repo URL. The catalog wants `_` for the
-  blanks in the app's name, not `-`. Its test passed on v0.6.0; waiting for a maintainer to merge.
-  The catalog follows the newest release by itself, so don't resubmit for new versions.
-  appimagehub.com is a separate Pling/OpenDesktop store with manual listing.
+  blanks in the app's name, not `-`. **Listed since 2026-12-16** (merged; tested on v0.6.0):
+  https://appimage.github.io/Open_Task_Manager/. The catalog follows the newest release by itself,
+  so don't resubmit for new versions; a PR to `data/Open_Task_Manager` is only needed to refresh the
+  page after changing the AppStream metadata. Its "Pro tips" for the listing, as decided:
+  - Update information + `.zsync`: done in `release.yaml` (see Releasing), but only from the release
+    after v0.6.0; v0.6.0's AppImage has none.
+  - Bundling glibc ("self-contained"): deliberately not done. WebKitGTK spawns helper processes and
+    loads the host's Mesa drivers, which are built against the host glibc, so a bundled glibc is
+    fragile. The floor is the CI image's glibc (2.35, Ubuntu 22.04); to reach older distros, build
+    on an older image instead.
+  - Donation link: the owner has none, so the AppStream file has no `<url type="donation">`.
+- **appimagehub.com**: not listed yet. It's a separate Pling/OpenDesktop store with no PR flow: the
+  owner adds it by hand (opendesktop.org account, then "Add Product") and either re-uploads the
+  AppImage each release or links the versionless `releases/latest/download/` URL. It blocks
+  automated requests (403), so check the listing in a browser.
 - **Flathub: not viable; don't write a Flathub manifest.** Flathub's rules forbid AI-generated
   or AI-assisted manifests and AI-opened submission PRs, and won't grant sandbox-escape exceptions
   (`--talk-name=org.freedesktop.Flatpak`, needed by any task manager to see host processes) when

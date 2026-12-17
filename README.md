@@ -228,6 +228,9 @@ the essentials:
 
 `otm --interval 1000` changes the refresh rate (milliseconds, default 1500, minimum 250).
 The Disk usage tab scans the folder `otm` was started in (like `ncdu`), the first time you open it.
+`otm disk [PATH]` runs the same scan without the full-screen UI: it prints the total, the biggest
+items and the biggest file types, then exits (status 1 if the path can't be scanned), so it works
+in scripts and over plain SSH.
 On Startup apps and Services it's read-only: there's no enable/disable or start/stop yet.
 
 ## Roadmap

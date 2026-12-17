@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::time::Instant;
-use sysinfo::{DiskKind, Disks, Networks, Pid, System, Users};
+use sysinfo::{DiskKind, Disks, Networks, Pid, ProcessRefreshKind, System, UpdateKind, Users};
 
 mod disk_usage;
 #[cfg(windows)]
@@ -241,13 +241,31 @@ impl Default for Monitor {
     }
 }
 
+/// What each snapshot reads per process: the same as sysinfo's `refresh_processes`, minus threads.
+fn process_refresh_kind() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing()
+        .with_memory()
+        .with_cpu()
+        .with_disk_usage()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_user(UpdateKind::OnlyIfNotSet)
+        .without_tasks()
+}
+
 impl Monitor {
+    /// Panics where sysinfo can't read this system; frontends should use `try_new`.
     pub fn new() -> Self {
-        Monitor {
-            sys: System::new_all().expect("sysinfo: system info unsupported"),
-            networks: Networks::new_with_refreshed_list().expect("sysinfo: network list unsupported"),
-            disks: Disks::new_with_refreshed_list().expect("sysinfo: disk list unsupported"),
-            users: Users::new_with_refreshed_list().expect("sysinfo: user list unsupported"),
+        Self::try_new().unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Like `new`, but says what sysinfo can't read instead of panicking.
+    pub fn try_new() -> Result<Self, String> {
+        let unsupported = |what: &'static str| move |e: sysinfo::Error| format!("can't read {what} on this system: {e}");
+        Ok(Monitor {
+            sys: System::new_all().map_err(unsupported("system info"))?,
+            networks: Networks::new_with_refreshed_list().map_err(unsupported("network interfaces"))?,
+            disks: Disks::new_with_refreshed_list().map_err(unsupported("disks"))?,
+            users: Users::new_with_refreshed_list().map_err(unsupported("user accounts"))?,
             disk_io_prev: HashMap::new(),
             last_refresh: Instant::now(),
             users_refreshed: Instant::now(),
@@ -255,7 +273,7 @@ impl Monitor {
             full_names: HashMap::new(),
             #[cfg(windows)]
             publishers: HashMap::new(),
-        }
+        })
     }
 
     pub fn snapshot(&mut self) -> Snapshot {
@@ -279,7 +297,9 @@ impl Monitor {
 
         sys.refresh_cpu_usage();
         sys.refresh_memory();
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        // sysinfo's plain `refresh_processes` also reads every thread of every process on Linux
+        // (`with_tasks`), which this list then drops; skipping them halves the cost of a snapshot.
+        sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, process_refresh_kind());
         networks.refresh(false);
         disks.refresh(false);
         if users_refreshed.elapsed() >= USERS_REFRESH_INTERVAL {
@@ -353,7 +373,7 @@ impl Monitor {
                 cpu_seconds,
             })
             .collect();
-        app_history.sort_by(|a, b| b.cpu_seconds.partial_cmp(&a.cpu_seconds).unwrap());
+        app_history.sort_by(|a, b| b.cpu_seconds.total_cmp(&a.cpu_seconds));
 
         let (rx, tx) = networks.iter().fold((0u64, 0u64), |(rx, tx), (_, data)| {
             (rx + data.received(), tx + data.transmitted())

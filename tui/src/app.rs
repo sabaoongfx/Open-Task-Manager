@@ -165,8 +165,12 @@ pub struct App {
 
 impl App {
     /// `disk_root`: the folder the Disk usage tab scans (otm uses the working directory, like `du`).
+    #[cfg(test)]
     pub fn new(interval: Duration, disk_root: PathBuf) -> Self {
-        let mut monitor = Monitor::new();
+        Self::with_monitor(Monitor::new(), interval, disk_root)
+    }
+
+    pub fn with_monitor(mut monitor: Monitor, interval: Duration, disk_root: PathBuf) -> Self {
         let snapshot = monitor.snapshot();
         let tabs = Tab::ALL
             .iter()

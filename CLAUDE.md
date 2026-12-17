@@ -12,6 +12,7 @@ npm run build                # tsc typecheck + vite build -> dist/ (also runs au
 npm run tauri build          # release binaries + installers in target/release/bundle/ (workspace root)
 
 cargo run -p otm             # terminal UI (real data; no Node needed)
+cargo run -p otm -- disk [PATH]   # one-shot disk usage scan printed to stdout (tui/src/disk.rs)
 
 npx playwright test                          # full e2e suite (runs against mock data via a dev server Playwright starts itself)
 npx playwright test tests/processes.spec.ts   # one file
@@ -20,7 +21,8 @@ npx playwright test -g "right-click"          # by test name
 cargo test --workspace       # Rust tests: otm-core (process names/threads/CPU scale against live data,
                              #   per-core CPU and disk read/write, get_services incl. failed units,
                              #   get_startup_apps, the disk scanner on a temp tree)
-                             #   + otm (formatting, TestBackend renders of every tab, a Disk usage scan)
+                             #   + otm (formatting, TestBackend renders of every tab, a Disk usage scan,
+                             #   the `otm disk` report and exit codes)
                              # Always run the whole workspace: testing otm-core alone once let a
                              #   broken otm build reach main.
 cargo check --workspace      # fast Rust compile check
@@ -154,6 +156,20 @@ matched to process names by `RULES`, with brand colors in `HEX_BY_SLUG` (from Si
 treats `-`/`_` as spaces so raw and prettified names both match, and results are cached per name
 because every row asks on every refresh. The app's own process ("Open Task Manager", `otm`) shows
 `public/open task manager.svg` instead, through the same cached lookup.
+
+### Content security policy
+
+`tauri.conf.json` sets a strict `csp` for release builds (only the app's own files; `img-src` also
+allows `data:`; no inline styles or scripts) and a looser `devCsp` for `tauri dev`, because Vite's
+dev server injects inline `<style>`/`<script>` and needs its HMR websocket. React `style={...}` props
+are fine under the strict policy (they're set through the CSSOM, not as inline style text). Before
+loosening the release policy, check what it blocks: serve `dist/` with the policy as a
+`Content-Security-Policy` header and click through every tab in Playwright, watching the console.
+
+`Monitor::try_new()` returns an error where sysinfo can't read the system; `otm` prints it and exits,
+and the GUI's `get_snapshot` returns it (and retries on the next poll). `Monitor::new()` panics and is
+for tests. The GUI locks the monitor through `lock()` in `src-tauri/src/lib.rs`, which recovers from
+a poisoned mutex, so one panicking snapshot doesn't break every later command.
 
 ### Keep it light
 

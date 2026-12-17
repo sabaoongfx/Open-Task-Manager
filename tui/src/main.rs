@@ -4,6 +4,7 @@
 mod app;
 #[cfg(test)]
 mod demo;
+mod disk;
 mod format;
 mod ui;
 mod views;
@@ -12,12 +13,14 @@ use app::App;
 use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
 use std::io;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const USAGE: &str = "\
 otm — Open Task Manager in the terminal
 
 Usage: otm [options]
+       otm disk [PATH]      print the disk usage of PATH (default: here) and exit
 
 Options:
   -i, --interval <ms>  refresh interval in milliseconds (default 1500, min 250)
@@ -26,9 +29,32 @@ Options:
 
 Press ? inside the app for key bindings.";
 
-fn parse_args() -> Result<Duration, String> {
+enum Command {
+    /// The full-screen UI.
+    Ui(Duration),
+    /// `otm disk [PATH]`.
+    Disk(PathBuf),
+}
+
+fn parse_args() -> Result<Command, String> {
+    let mut args = std::env::args().skip(1).peekable();
+    if args.peek().map(String::as_str) == Some("disk") {
+        args.next();
+        let mut path = None;
+        for arg in args {
+            match arg.as_str() {
+                "-h" | "--help" => {
+                    println!("{}", disk::USAGE);
+                    std::process::exit(0);
+                }
+                _ if path.is_some() => return Err(format!("otm disk takes one path\n\n{}", disk::USAGE)),
+                _ => path = Some(PathBuf::from(arg)),
+            }
+        }
+        return Ok(Command::Disk(path.unwrap_or_else(|| ".".into())));
+    }
+
     let mut interval = Duration::from_millis(1500);
-    let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => {
@@ -47,7 +73,7 @@ fn parse_args() -> Result<Duration, String> {
             other => return Err(format!("unknown option: {other}\n\n{USAGE}")),
         }
     }
-    Ok(interval)
+    Ok(Command::Ui(interval))
 }
 
 fn run(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> io::Result<()> {
@@ -72,7 +98,8 @@ fn run(terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> io::Result<()>
 
 fn main() -> io::Result<()> {
     let interval = match parse_args() {
-        Ok(interval) => interval,
+        Ok(Command::Ui(interval)) => interval,
+        Ok(Command::Disk(path)) => std::process::exit(disk::run(&path)),
         Err(msg) => {
             eprintln!("{msg}");
             std::process::exit(2);
@@ -82,7 +109,14 @@ fn main() -> io::Result<()> {
     // Collect the first snapshot before taking over the screen.
     // The Disk usage tab scans the folder otm was started in, like `du` or `ncdu`.
     let disk_root = std::env::current_dir().ok().or_else(otm_core::home_dir).unwrap_or_else(|| "/".into());
-    let mut app = App::new(interval, disk_root);
+    let monitor = match otm_core::Monitor::try_new() {
+        Ok(monitor) => monitor,
+        Err(msg) => {
+            eprintln!("otm: {msg}");
+            std::process::exit(1);
+        }
+    };
+    let mut app = App::with_monitor(monitor, interval, disk_root);
 
     let mut terminal = ratatui::init();
     // ratatui::init's panic hook restores raw mode and the alternate screen but doesn't know

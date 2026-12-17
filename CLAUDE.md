@@ -128,8 +128,14 @@ process's memory. `Monitor::snapshot()` drops entries whose `thread_kind()` is s
 filter the list was ~3x longer (840 entries for 301 processes) and memory totals were inflated. The
 filter also hides kernel threads (`kworker`, ...), as `htop` does by default. Linux also cuts
 process names to 15 bytes; for names exactly that long, `full_process_name()` restores them from
-the executable or, for other users' processes, `/proc/<pid>/cmdline`. `Monitor` caches the result
-by (pid, start time), so each process is looked up once, not every poll.
+the executable or, for other users' processes and for scripts (`python3 /path/long-script-name`),
+the first few words of `/proc/<pid>/cmdline`. `Monitor` caches the result by (pid, start time), so
+each process is looked up once, not every poll.
+
+`ProcessInfo::memory` on Linux is private resident memory (`RssAnon` from `/proc/<pid>/status`),
+like Windows Task Manager's private working set, not sysinfo's resident set: that counts shared
+libraries and mapped files once per process, so group totals came to over twice the real use
+(processes summed to 6.7 GiB with 3.2 GiB used; Brave alone 2.6 GiB vs 1.0 GiB private).
 
 `ProcessInfo::cpu_usage` is percent of the **whole** CPU, like Windows Task Manager (sysinfo's
 per-core value divided by the logical core count), so rows add up to the header total. App

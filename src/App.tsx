@@ -39,6 +39,19 @@ const NAV_ITEMS = [
 
 const SEARCHABLE_TABS = ["processes", "details", "services"];
 
+/** What to tell the user when some of `pids` couldn't be ended, or null when all of them were. */
+function endFailureMessage(pids: number[], endedCount: number, processes: ProcessInfo[]): string | null {
+  const failed = pids.length - endedCount;
+  if (failed === 0) return null;
+  const reason = "It may belong to another user or need administrator rights.";
+  if (pids.length === 1) {
+    const name = processes.find((p) => p.pid === pids[0])?.name ?? `PID ${pids[0]}`;
+    return `Couldn't end ${name}. ${reason}`;
+  }
+  if (endedCount === 0) return `Couldn't end any of the ${pids.length} processes. ${reason}`;
+  return `Ended ${endedCount} of ${pids.length} processes. The others may belong to another user or need administrator rights.`;
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState("processes");
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
@@ -50,6 +63,7 @@ function App() {
   const [appHistory, setAppHistory] = useState<AppHistoryEntry[]>([]);
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
   const [diskOpened, setDiskOpened] = useState(false);
+  const [endNotice, setEndNotice] = useState<string | null>(null);
 
   useEffect(() => setScrollbarWidth(measureScrollbarWidth()), []);
 
@@ -123,17 +137,24 @@ function App() {
   const mountKey = [...new Set((stats?.disks ?? []).map((d) => d.mount_point))].sort().join("\n");
   const mountPoints = useMemo(() => (mountKey ? mountKey.split("\n") : []), [mountKey]);
 
-  async function killPid(pid: number) {
-    if (isTauri()) {
-      await invoke("kill_process", { pid });
-    } else {
-      mockKill(pid);
-    }
+  // A notice about a task that couldn't be ended hides itself after a while.
+  useEffect(() => {
+    if (!endNotice) return;
+    const timer = setTimeout(() => setEndNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [endNotice]);
+
+  async function killPid(pid: number): Promise<boolean> {
+    return isTauri() ? await invoke<boolean>("kill_process", { pid }) : mockKill(pid);
   }
 
   async function endPids(pids: number[]) {
-    await Promise.all(pids.map(killPid));
-    setProcesses((prev) => prev.filter((p) => !pids.includes(p.pid)));
+    const results = await Promise.all(pids.map(killPid));
+    const ended = pids.filter((_, i) => results[i]);
+    // Only rows whose process really ended leave the list; the rest would just come back on
+    // the next poll with no explanation.
+    setProcesses((prev) => prev.filter((p) => !ended.includes(p.pid)));
+    setEndNotice(endFailureMessage(pids, ended.length, processes));
   }
 
   async function resetAppHistory() {
@@ -201,6 +222,14 @@ function App() {
             onChange={(e) => setFilter(e.currentTarget.value)}
           />
         </label>
+        {endNotice && (
+          <div className="end-notice" role="alert">
+            <span>{endNotice}</span>
+            <button className="end-notice-close" aria-label="Dismiss" onClick={() => setEndNotice(null)}>
+              ×
+            </button>
+          </div>
+        )}
         <div className="content-card">
         {activeTab === "performance" ? (
           <PerformancePane stats={stats} history={history} />

@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::time::Instant;
-use sysinfo::{DiskKind, Disks, Networks, Pid, System, Users};
+use sysinfo::{DiskKind, Disks, Networks, Pid, ProcessRefreshKind, System, UpdateKind, Users};
 
 mod disk_usage;
 #[cfg(windows)]
@@ -214,6 +214,17 @@ impl Default for Monitor {
     }
 }
 
+/// What each snapshot reads per process: the same as sysinfo's `refresh_processes`, minus threads.
+fn process_refresh_kind() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing()
+        .with_memory()
+        .with_cpu()
+        .with_disk_usage()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_user(UpdateKind::OnlyIfNotSet)
+        .without_tasks()
+}
+
 impl Monitor {
     /// Panics where sysinfo can't read this system; frontends should use `try_new`.
     pub fn new() -> Self {
@@ -259,7 +270,9 @@ impl Monitor {
 
         sys.refresh_cpu_usage();
         sys.refresh_memory();
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        // sysinfo's plain `refresh_processes` also reads every thread of every process on Linux
+        // (`with_tasks`), which this list then drops; skipping them halves the cost of a snapshot.
+        sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, process_refresh_kind());
         networks.refresh(false);
         disks.refresh(false);
         if users_refreshed.elapsed() >= USERS_REFRESH_INTERVAL {

@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::time::Instant;
-use sysinfo::{DiskKind, Disks, Networks, Pid, System, Users};
+use sysinfo::{DiskKind, Disks, Networks, Pid, ProcessRefreshKind, System, UpdateKind, Users};
 
 mod disk_usage;
 #[cfg(windows)]
@@ -140,7 +140,8 @@ pub fn prettify_process_name(raw: &str) -> String {
     if raw.is_empty() || raw.chars().any(|c| c.is_uppercase()) {
         return raw.to_string();
     }
-    raw.split(['-', '_'])
+    let pretty = raw
+        .split(['-', '_'])
         .filter(|s| !s.is_empty())
         .map(|word| {
             let mut chars = word.chars();
@@ -150,7 +151,9 @@ pub fn prettify_process_name(raw: &str) -> String {
             }
         })
         .collect::<Vec<_>>()
-        .join(" ")
+        .join(" ");
+    // A name of only separators ("_" is a real one) would otherwise become an empty row.
+    if pretty.is_empty() { raw.to_string() } else { pretty }
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -160,20 +163,44 @@ pub fn prettify_process_name(raw: &str) -> String {
 
 /// Linux cuts a process's name to 15 bytes ("WebKitWebProces", "open-task-manag"). Finds the full
 /// one: the executable's file name, or failing that (other users' executables can't be read) the
-/// first word of the command line, which anyone can read. Either only counts if it starts with
-/// the cut name. `Monitor` caches the answer per process.
+/// command line, which anyone can read. `Monitor` caches the answer per process.
+#[cfg(target_os = "linux")]
 fn full_process_name(p: &sysinfo::Process, cut: &str) -> String {
-    let from_exe = || p.exe()?.file_name().map(|f| f.to_string_lossy().into_owned());
-    let from_cmdline = || {
-        let raw = std::fs::read(format!("/proc/{}/cmdline", p.pid())).ok()?;
-        let arg0 = String::from_utf8_lossy(raw.split(|&b| b == 0).next()?).into_owned();
-        Some(arg0.rsplit('/').next()?.to_string())
-    };
-    let matches = |full: String| {
-        let full = full.trim_end_matches(" (deleted)").to_string();
-        full.starts_with(cut).then_some(full)
-    };
-    from_exe().and_then(matches).or_else(|| from_cmdline().and_then(matches)).unwrap_or_else(|| cut.to_string())
+    let exe = p.exe().and_then(|e| e.file_name()).map(|f| f.to_string_lossy().into_owned());
+    let args: Vec<String> = std::fs::read(format!("/proc/{}/cmdline", p.pid()))
+        .map(|raw| raw.split(|&b| b == 0).map(|a| String::from_utf8_lossy(a).into_owned()).collect())
+        .unwrap_or_default();
+    pick_full_name(cut, exe.as_deref(), &args)
+}
+
+/// The first candidate that starts with the cut name: the executable's file name, then the file
+/// name of each of the first few command-line words. Words after the first matter for scripts:
+/// `/usr/bin/python3 /opt/x/chrome-remote-desktop` runs as python3 but is named after the script.
+#[cfg(target_os = "linux")]
+fn pick_full_name(cut: &str, exe: Option<&str>, args: &[String]) -> String {
+    let words = args.iter().take(4).filter(|a| !a.starts_with('-')).map(|a| a.rsplit('/').next().unwrap_or(a));
+    exe.into_iter()
+        .chain(words)
+        .map(|name| name.trim_end_matches(" (deleted)"))
+        .find(|name| name.starts_with(cut))
+        .unwrap_or(cut)
+        .to_string()
+}
+
+/// A process's private resident memory (`RssAnon` in `/proc/<pid>/status`, readable for every
+/// user's processes). sysinfo's figure is the whole resident set, which counts shared libraries
+/// and mapped files once per process that maps them, so a browser's dozens of processes added up
+/// to more than double its real use. Private memory is what Windows Task Manager shows too.
+#[cfg(target_os = "linux")]
+fn private_memory(pid: u32) -> Option<u64> {
+    parse_rss_anon(&std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?)
+}
+
+#[cfg(target_os = "linux")]
+fn parse_rss_anon(status: &str) -> Option<u64> {
+    let line = status.lines().find_map(|l| l.strip_prefix("RssAnon:"))?;
+    let kib: u64 = line.split_whitespace().next()?.parse().ok()?;
+    Some(kib * 1024)
 }
 
 fn disk_kind_name(kind: DiskKind) -> String {
@@ -214,13 +241,31 @@ impl Default for Monitor {
     }
 }
 
+/// What each snapshot reads per process: the same as sysinfo's `refresh_processes`, minus threads.
+fn process_refresh_kind() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing()
+        .with_memory()
+        .with_cpu()
+        .with_disk_usage()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_user(UpdateKind::OnlyIfNotSet)
+        .without_tasks()
+}
+
 impl Monitor {
+    /// Panics where sysinfo can't read this system; frontends should use `try_new`.
     pub fn new() -> Self {
-        Monitor {
-            sys: System::new_all().expect("sysinfo: system info unsupported"),
-            networks: Networks::new_with_refreshed_list().expect("sysinfo: network list unsupported"),
-            disks: Disks::new_with_refreshed_list().expect("sysinfo: disk list unsupported"),
-            users: Users::new_with_refreshed_list().expect("sysinfo: user list unsupported"),
+        Self::try_new().unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Like `new`, but says what sysinfo can't read instead of panicking.
+    pub fn try_new() -> Result<Self, String> {
+        let unsupported = |what: &'static str| move |e: sysinfo::Error| format!("can't read {what} on this system: {e}");
+        Ok(Monitor {
+            sys: System::new_all().map_err(unsupported("system info"))?,
+            networks: Networks::new_with_refreshed_list().map_err(unsupported("network interfaces"))?,
+            disks: Disks::new_with_refreshed_list().map_err(unsupported("disks"))?,
+            users: Users::new_with_refreshed_list().map_err(unsupported("user accounts"))?,
             disk_io_prev: HashMap::new(),
             last_refresh: Instant::now(),
             users_refreshed: Instant::now(),
@@ -228,7 +273,7 @@ impl Monitor {
             full_names: HashMap::new(),
             #[cfg(windows)]
             publishers: HashMap::new(),
-        }
+        })
     }
 
     pub fn snapshot(&mut self) -> Snapshot {
@@ -252,7 +297,9 @@ impl Monitor {
 
         sys.refresh_cpu_usage();
         sys.refresh_memory();
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        // sysinfo's plain `refresh_processes` also reads every thread of every process on Linux
+        // (`with_tasks`), which this list then drops; skipping them halves the cost of a snapshot.
+        sys.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, process_refresh_kind());
         networks.refresh(false);
         disks.refresh(false);
         if users_refreshed.elapsed() >= USERS_REFRESH_INTERVAL {
@@ -284,25 +331,32 @@ impl Monitor {
                     .map(|u| u.name().to_string());
                 let pid = p.pid().as_u32();
                 let raw = p.name().to_string_lossy();
-                let name = if cfg!(target_os = "linux") && raw.len() == 15 {
+                #[cfg(target_os = "linux")]
+                let name = if raw.len() == 15 {
                     let full = full_names.entry((pid, p.start_time())).or_insert_with(|| full_process_name(p, &raw));
                     prettify_process_name(full)
                 } else {
                     prettify_process_name(&raw)
                 };
+                #[cfg(not(target_os = "linux"))]
+                let name = prettify_process_name(&raw);
                 #[cfg(windows)]
                 let publisher = p.exe().and_then(|exe| {
                     publishers.entry(exe.to_path_buf()).or_insert_with(|| publisher::company_name(exe)).clone()
                 });
                 #[cfg(not(windows))]
                 let publisher = None;
+                #[cfg(target_os = "linux")]
+                let memory = private_memory(pid).unwrap_or_else(|| p.memory());
+                #[cfg(not(target_os = "linux"))]
+                let memory = p.memory();
                 // App history adds up CPU time, so it uses the per-core figure as is.
                 *app_cpu_seconds.entry(name.clone()).or_insert(0.0) += p.cpu_usage() as f64 / 100.0 * elapsed;
                 ProcessInfo {
                     pid,
                     name,
                     cpu_usage: p.cpu_usage() / cores,
-                    memory: p.memory(),
+                    memory,
                     disk_bytes_per_sec: rate,
                     status: p.status().to_string(),
                     user_name,
@@ -319,7 +373,7 @@ impl Monitor {
                 cpu_seconds,
             })
             .collect();
-        app_history.sort_by(|a, b| b.cpu_seconds.partial_cmp(&a.cpu_seconds).unwrap());
+        app_history.sort_by(|a, b| b.cpu_seconds.total_cmp(&a.cpu_seconds));
 
         let (rx, tx) = networks.iter().fold((0u64, 0u64), |(rx, tx), (_, data)| {
             (rx + data.received(), tx + data.transmitted())
@@ -672,8 +726,44 @@ mod tests {
     }
 
     #[test]
+    fn finds_full_name_of_scripts_run_by_an_interpreter() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let script = args(&["/usr/bin/python3", "/opt/google/chrome-remote-desktop/chrome-remote-desktop", "--child-process"]);
+        assert_eq!(super::pick_full_name("chrome-remote-d", Some("python3.14"), &script), "chrome-remote-desktop");
+        // The executable wins when it matches; flags are never taken for a name.
+        let host = args(&["/opt/x/chrome-remote-desktop-host", "--chrome-remote-d"]);
+        assert_eq!(super::pick_full_name("chrome-remote-d", Some("chrome-remote-desktop-host"), &host), "chrome-remote-desktop-host");
+        assert_eq!(super::pick_full_name("open-task-manag", Some("open-task-manager (deleted)"), &[]), "open-task-manager");
+        // Nothing matches (or nothing readable): keep the cut name.
+        assert_eq!(super::pick_full_name("systemd-userdbd", None, &[]), "systemd-userdbd");
+        assert_eq!(super::pick_full_name("chrome-remote-d", Some("python3.14"), &args(&["python3", "other.py"])), "chrome-remote-d");
+    }
+
+    #[test]
+    fn reads_private_memory_from_status() {
+        let status = "Name:\tbrave\nVmRSS:\t  204800 kB\nRssAnon:\t   51200 kB\nRssFile:\t  153600 kB\n";
+        assert_eq!(super::parse_rss_anon(status), Some(51200 * 1024));
+        assert_eq!(super::parse_rss_anon("Name:\tkthreadd\n"), None);
+    }
+
+    #[test]
+    fn process_memory_is_private_so_it_adds_up() {
+        let mut monitor = super::Monitor::new();
+        let snapshot = monitor.snapshot();
+        let me = snapshot.processes.iter().find(|p| p.pid == std::process::id()).unwrap();
+        // Other tests in this process allocate meanwhile, so only check it was read at all.
+        assert!(me.memory > 0);
+        // Resident sets count shared pages once per process and add up to far more than is used;
+        // private memory can't.
+        let sum: u64 = snapshot.processes.iter().map(|p| p.memory).sum();
+        assert!(sum <= snapshot.stats.total_memory, "{sum} > {}", snapshot.stats.total_memory);
+    }
+
+    #[test]
     fn handles_empty_name() {
         assert_eq!(prettify_process_name(""), "");
+        assert_eq!(prettify_process_name("_"), "_");
+        assert_eq!(prettify_process_name("--"), "--");
     }
 
     #[test]

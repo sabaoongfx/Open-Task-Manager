@@ -45,7 +45,10 @@ export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+/** Like the real app run as a normal user: other accounts' processes can't be ended. */
 export function mockKill(pid: number) {
+  const seed = seedState.find((p) => p.pid === pid);
+  if (!seed || seed.user !== "sabaoongfx") return false;
   seedState = seedState.filter((p) => p.pid !== pid);
   return true;
 }

@@ -34,7 +34,13 @@ python3 -m http.server -d website 8000               # preview the static websit
 appstreamcli validate --no-net packaging/linux/io.github.sabaoongfx.OpenTaskManager.appdata.xml
 ```
 
-There is no linter configured; `npm run build`'s `tsc` step (or `npx tsc --noEmit`) is the typecheck/lint gate.
+There is no JS linter configured; `npm run build`'s `tsc` step (or `npx tsc --noEmit`) is the typecheck/lint gate.
+
+`.github/workflows/ci.yaml` runs on every PR and push to `main`: `cargo clippy --workspace --all-targets
+-- -D warnings` and `cargo test --workspace` on Linux, Clippy for `otm-core` + `otm` on Windows and
+macOS (their `cfg(windows)`/`cfg(target_os = "macos")` code never compiles on Linux; locally,
+`--target i686-pc-windows-gnu` covers the Windows side), `npm run build` + Playwright, and
+`npm audit` + `cargo audit`. Run the same Clippy command before pushing: warnings fail CI.
 
 ## Architecture
 
@@ -369,7 +375,7 @@ binaries: `tauri.conf.json`'s `beforeBundleCommand` builds `otm`, and `bundle.li
 contain both.
 
 `publish-linux.yaml` runs when a GitHub release is *published* (not when `release.yaml` creates the
-draft). Both workflow files use the `.yaml` extension. Tags containing `-` (pre-releases) are skipped entirely, since `pkgver` can't contain `-`.
+draft). All workflow files use the `.yaml` extension. Tags containing `-` (pre-releases) are skipped entirely, since `pkgver` can't contain `-`.
 It publishes one GitHub Pages site, rebuilt from scratch each release (only the newest version is
 kept), signed with one GPG key (`PACKAGES_GPG_PRIVATE_KEY` secret, UID "Open Task Manager
 packages"). The public key is published as `/KEY.asc` (ASCII-armored). `/KEY.gpg` is the same file

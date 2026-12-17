@@ -417,9 +417,21 @@ don't rename those files.
 - **AppImage catalog** (`AppImage/appimage.github.io`): submitted 2026-12-16 as
   AppImage/appimage.github.io#13732 (from the owner's fork, opened with their approval), a
   one-line `data/Open_Task_Manager` file containing the repo URL. The catalog wants `_` for the
-  blanks in the app's name, not `-`. Its test passed on v0.6.0; waiting for a maintainer to merge.
-  The catalog follows the newest release by itself, so don't resubmit for new versions.
-  appimagehub.com is a separate Pling/OpenDesktop store with manual listing.
+  blanks in the app's name, not `-`. **Listed since 2026-12-16** (merged; tested on v0.6.0):
+  https://appimage.github.io/Open_Task_Manager/. The catalog follows the newest release by itself,
+  so don't resubmit for new versions; a PR to `data/Open_Task_Manager` is only needed to refresh the
+  page after changing the AppStream metadata. Its "Pro tips" for the listing, as decided:
+  - Update information + `.zsync`: done in `release.yaml` (see Releasing), but only from the release
+    after v0.6.0; v0.6.0's AppImage has none.
+  - Bundling glibc ("self-contained"): deliberately not done. WebKitGTK spawns helper processes and
+    loads the host's Mesa drivers, which are built against the host glibc, so a bundled glibc is
+    fragile. The floor is the CI image's glibc (2.35, Ubuntu 22.04); to reach older distros, build
+    on an older image instead.
+  - Donation link: the owner has none, so the AppStream file has no `<url type="donation">`.
+- **appimagehub.com**: not listed yet. It's a separate Pling/OpenDesktop store with no PR flow: the
+  owner adds it by hand (opendesktop.org account, then "Add Product") and either re-uploads the
+  AppImage each release or links the versionless `releases/latest/download/` URL. It blocks
+  automated requests (403), so check the listing in a browser.
 - **Flathub: not viable; don't write a Flathub manifest.** Flathub's rules forbid AI-generated
   or AI-assisted manifests and AI-opened submission PRs, and won't grant sandbox-escape exceptions
   (`--talk-name=org.freedesktop.Flatpak`, needed by any task manager to see host processes) when

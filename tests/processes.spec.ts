@@ -160,3 +160,31 @@ test("End task can't reach a process the search is hiding", async ({ page }) => 
   await search.fill("");
   await expect(endTask).toBeEnabled();
 });
+
+test("a process that can't be ended stays listed and says why", async ({ page }) => {
+  const row = page.locator(".row", { hasText: "Registry" }).first();
+  await row.click();
+  await page.getByRole("button", { name: "End task" }).click();
+
+  const notice = page.getByRole("alert");
+  await expect(notice).toContainText("Couldn't end Registry");
+  await expect(page.locator(".row", { hasText: "Registry" })).toHaveCount(1);
+
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toBeHidden();
+});
+
+test("disconnecting another account reports that its processes couldn't be ended", async ({ page }) => {
+  await page.getByRole("button", { name: "Users" }).click();
+  await page.locator(".row", { hasText: "SYSTEM" }).first().click();
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("alert")).toContainText(/Couldn't end any of the \d+ processes/);
+  await expect(page.locator(".row", { hasText: "SYSTEM" }).first()).toBeVisible();
+});
+
+test("ending your own process shows no notice", async ({ page }) => {
+  await page.locator(".row", { hasText: "Notepad" }).first().click();
+  await page.getByRole("button", { name: "End task" }).click();
+  await expect(page.locator(".row", { hasText: "Notepad" })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

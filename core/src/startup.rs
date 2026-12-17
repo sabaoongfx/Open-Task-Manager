@@ -18,7 +18,7 @@ fn is_enabled(hive: HKEY, list: &str, entry: &str) -> bool {
         .and_then(|key| key.get_raw_value(entry))
         .ok()
         .and_then(|value| value.bytes.first().copied())
-        .map_or(true, |flag| flag % 2 == 0)
+        .is_none_or(|flag| flag % 2 == 0)
 }
 
 /// Replaces `%NAME%` with the environment variable of that name, when there is one.

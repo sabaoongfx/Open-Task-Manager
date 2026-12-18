@@ -50,7 +50,7 @@
   <li><strong>Shared memory.</strong> Pages used by more than one process. The same library loaded by thirty programs can sit in RAM once.</li>
   <li><strong>Private or unique memory.</strong> What would be freed if the process ended. It is the fairest measure of an app&rsquo;s own cost, and harder to compute.</li>
 </ul>
-<p>The monitor you use picks one of these. Open Task Manager shows per-process memory as reported by the operating system through <code>sysinfo</code>, a resident-memory style number, so summing many processes can overstate the true total. This is the same effect that makes <a href="/blog/process-vs-thread-and-why-linux-lists-threads/">thread listings inflate memory</a>.</p>
+<p>The monitor you use picks one of these. Since version 0.7, Open Task Manager shows private memory on Linux, so the rows of a group add up to a fair total. On Windows and macOS it shows the resident-style number the operating system reports through <code>sysinfo</code>, so summing many processes there can overstate the true total. This is the same effect that makes <a href="/blog/process-vs-thread-and-why-linux-lists-threads/">thread listings inflate memory</a>.</p>
 
 <h2>Why &ldquo;used&rdquo; is high on a healthy machine</h2>
 <p>Unused RAM is wasted RAM, so operating systems fill spare memory with <strong>cache</strong>: recently read files and data kept in memory so the next access is fast. Cache is released instantly when programs need the space. On Linux, the &ldquo;free&rdquo; command separates it out; on Windows, Task Manager shows it as &ldquo;cached&rdquo; or &ldquo;standby.&rdquo; A machine showing 90 percent used with most of it cache is working as designed.</p>

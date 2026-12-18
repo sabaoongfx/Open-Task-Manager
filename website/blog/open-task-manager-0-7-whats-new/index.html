@@ -1,0 +1,173 @@
+<!doctype html><html lang="en"><head>
+<title>What&rsquo;s New in Open Task Manager 0.7 &middot; Blog</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/blog/blog.css">
+<meta name="description" content="Memory numbers that add up on Linux, a one-line disk report in otm, End task that says when it fails, and snapshots that cost half as much.">
+<link rel="canonical" href="https://otm.sabaoon.dev/blog/open-task-manager-0-7-whats-new/">
+<meta property="og:type" content="article"><meta property="og:title" content="What&rsquo;s New in Open Task Manager 0.7">
+<meta property="og:description" content="Memory numbers that add up on Linux, a one-line disk report in otm, End task that says when it fails, and snapshots that cost half as much.">
+<meta property="og:url" content="https://otm.sabaoon.dev/blog/open-task-manager-0-7-whats-new/">
+<meta property="og:image" content="https://otm.sabaoon.dev/og.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"What's New in Open Task Manager 0.7","description":"Memory numbers that add up on Linux, a one-line disk report in otm, End task that says when it fails, and snapshots that cost half as much.","datePublished":"2026-12-18","author":{"@type":"Person","name":"sabaoongfx","url":"https://sabaoon.dev"},"mainEntityOfPage":"https://otm.sabaoon.dev/blog/open-task-manager-0-7-whats-new/","image":"https://otm.sabaoon.dev/og.png"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Open Task Manager", "item": "https://otm.sabaoon.dev/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://otm.sabaoon.dev/blog/"}, {"@type": "ListItem", "position": 3, "name": "What's New in Open Task Manager 0.7", "item": "https://otm.sabaoon.dev/blog/open-task-manager-0-7-whats-new/"}]}</script>
+<style>
+.demo{margin:22px 0;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;font-size:13.5px}
+.demo[hidden]{display:none}
+.demo-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.demo button{font:inherit;font-weight:600;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px 12px;cursor:pointer}
+.demo button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.demo :focus-visible{outline:2px solid #0078d4;outline-offset:1px}
+article .demo table{display:table;width:100%;margin:0;border-collapse:collapse;font-size:13.5px}
+article .demo th,article .demo td{border:0;border-bottom:1px solid var(--border);padding:7px 12px;text-align:left;white-space:nowrap;background:none}
+article .demo th{font-weight:600;color:var(--ink-muted)}
+article .demo td.num,article .demo th.num{text-align:right;font-variant-numeric:tabular-nums}
+article .demo tfoot td{font-weight:600}
+article .demo td:first-child{white-space:normal}
+article .demo tr.over td{color:#c42b1c}
+.demo figcaption{padding:8px 12px;border-top:1px solid var(--border);font-size:12.5px;color:var(--ink-muted)}
+</style>
+</head><body>
+<div class="topbar">
+  <a class="brand" href="/" aria-label="Open Task Manager home">
+    <svg viewBox="0 0 513 398" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M0 20C0 8.95 8.95 0 20 0H492.95C504 0 512.95 8.95 512.95 20V190H500V376H0V20Z" fill="#E93233"/>
+      <path d="M500 376V250H512.948V187.414C512.948 176.368 503.994 167.414 492.948 167.414H454.616C446.258 167.414 438.781 162.216 435.869 154.382L407.167 77.1576C401.073 60.7631 378.355 59.5366 370.532 75.1798L351.027 114.182C344.098 128.036 324.73 129.095 316.333 116.079L314.235 112.827C306.08 100.186 287.412 100.735 280.014 113.835L224.686 211.807C216.254 226.738 194.173 224.83 188.427 208.673L144.755 85.8569C138.495 68.2542 113.662 68.0829 107.161 85.5975L0 374.27V376H500Z" fill="#FBA806"/>
+      <path d="M492.948 398C503.994 398 512.948 389.046 512.948 378V244.321C512.948 233.275 503.994 224.321 492.948 224.321H453.201C445.586 224.321 438.632 219.996 435.264 213.166L406.591 155.02C399.769 141.185 380.516 139.954 371.988 152.808L350.108 185.783C342.768 196.847 326.882 197.818 318.249 187.731L312.676 181.221C304.35 171.493 289.154 171.986 281.476 182.234L223.26 259.935C214.222 271.997 195.596 270.107 189.166 256.476L144.021 160.784C136.922 145.738 115.627 145.431 108.098 160.267L0 373.27V378C0 389.05 8.95 398 20 398H492.948Z" fill="#FFDB56"/>
+    </svg>
+    Open Task Manager
+  </a>
+  <nav class="topnav"><a href="/#features">Features</a><a href="/#download">Download</a><a href="/blog/" aria-current="page">Blog</a><a href="https://github.com/sabaoongfx/Open-Task-Manager" target="_blank" rel="noopener">GitHub</a></nav>
+</div>
+<nav class="crumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/">Open Task Manager</a></li>
+    <li><a href="/blog/">Blog</a></li>
+    <li><span aria-current="page">What&rsquo;s New in Open Task Manager 0.7</span></li>
+  </ol>
+</nav>
+<main>
+  <article>
+    <p class="eyebrow">announcement</p>
+    <h1>What&rsquo;s New in Open Task Manager 0.7</h1>
+    <p class="meta">2026-12-18 &middot; sabaoongfx &middot; 4 min read</p>
+
+    <p>Open Task Manager 0.7.0 is out. The biggest change is one you will notice straight away on Linux: memory numbers are lower. Nothing is broken; they are finally adding up. This release also gives the terminal UI a one-line disk report, makes End task say when it fails, and halves the cost of each refresh.</p>
+
+    <h2>Memory numbers that add up</h2>
+    <p>On Linux, the Memory column now shows each process&rsquo;s <strong>private memory</strong>: the memory that belongs to that process alone, and that would be freed if it ended. Windows&rsquo; own Task Manager shows the same kind of figure.</p>
+    <p>Until 0.7 the column showed resident memory. That figure includes shared libraries and files, and it counts them again for every process that uses them. One process looks fine, but add up a group and the total comes out too high. A browser runs dozens of processes that share the same libraries, so it was hit hardest. On our test machine, every process together came to 6.7 GiB while the system had only 3.2 GiB in use. The browser&rsquo;s group alone showed 2.6 GiB; its private memory was 1.0 GiB.</p>
+    <p>So if your browser looks much smaller after updating, that is the fix working. The total at the top of the column is unchanged, because it always came from the system. On Windows and macOS the numbers are unchanged too.</p>
+
+    <figure class="demo" id="demo-memory" hidden>
+      <div class="demo-bar">
+        <button type="button" data-mode="resident" aria-pressed="false">Before 0.7: resident</button>
+        <button type="button" data-mode="private" aria-pressed="true">0.7: private</button>
+      </div>
+      <table>
+        <thead><tr><th scope="col">Name</th><th scope="col" class="num">Memory</th></tr></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+      <figcaption>Sample numbers for one browser and its helper processes, on a machine with 3.2 GB in use.</figcaption>
+    </figure>
+
+    <p>For more on why memory figures differ between tools, see <a href="/blog/memory-explained-rss-working-set-and-shared/">Memory Explained</a>.</p>
+
+    <h2>A disk report from the terminal</h2>
+    <p>The terminal UI, <code>otm</code>, has had a Disk usage page since 0.4. Now <code>otm disk</code> gives you the same scan as plain text, without opening the full-screen interface:</p>
+<pre><code>$ otm disk /usr/share/doc
+/usr/share/doc   416.6 MB   21,597 files   0.2 s
+  HTML/               90.7 MB   21.8%
+  cmake/              39.1 MB    9.4%
+  glm/                19.5 MB    4.7%
+  &hellip;
+
+By type
+  .html             235.3 MB   56.5%
+  .png               53.1 MB   12.8%
+  &hellip;</code></pre>
+    <p>Leave out the folder and it scans the one you are in. It lists the biggest items and the biggest file types, so it fits into scripts and quick checks over SSH. It only reads; it never deletes anything. If the folder can&rsquo;t be scanned, it says why and exits with status 1.</p>
+
+    <h2>End task says when it fails</h2>
+    <p>You can&rsquo;t end every process. One that belongs to another user, or that needs administrator rights, refuses. Until now the app removed it from the list anyway, and it came back on the next refresh with no explanation. Now only processes that really ended leave the list, and a notice says what happened, for example: &ldquo;Couldn&rsquo;t end sshd. It may belong to another user or need administrator rights.&rdquo; The notice goes away by itself after a few seconds, or you can close it.</p>
+
+    <h2>Fixes to process names</h2>
+    <ul>
+      <li>Linux stores a process&rsquo;s name in 15 characters. Open Task Manager already looked up the full name for programs; now it does for scripts too, so a Python program that showed as &ldquo;Chrome Remote D&rdquo; is now &ldquo;Chrome Remote Desktop&rdquo;.</li>
+      <li>A process named just <code>_</code> showed as a blank row. It now shows its name.</li>
+    </ul>
+
+    <h2>Lighter on your computer</h2>
+    <p>On Linux, each refresh used to read every thread of every process, then throw that information away. It no longer does. On our test machine a refresh went from 17.9 to 8.9 milliseconds, and the app&rsquo;s background process went from 3.0% to 1.95% of one processor core while the window was open. Most of the app&rsquo;s cost is drawing the window, so the total saving is smaller than those numbers suggest.</p>
+
+    <h2>Under the hood</h2>
+    <ul>
+      <li>The AppImage can now update itself with AppImageUpdate, starting from this version. A 0.6 AppImage can&rsquo;t, so download 0.7 once by hand.</li>
+      <li>The desktop app&rsquo;s window only loads the app&rsquo;s own files: a content security policy now blocks anything else.</li>
+      <li>On a system the monitoring library can&rsquo;t read, the app shows an error instead of crashing.</li>
+      <li>Updated to Tauri 2.13, and updated two libraries that had security advisories.</li>
+    </ul>
+
+    <h2>What it still can&rsquo;t do</h2>
+    <ul>
+      <li>Starting or stopping services and enabling or disabling startup apps does not change your system yet.</li>
+      <li>On Windows, programs started after you open the app are listed under &ldquo;Unknown&rdquo; on the Users page. Don&rsquo;t press Disconnect on that group: it ends every process in it.</li>
+      <li>Services and Startup apps are still empty on macOS.</li>
+      <li>Windows and macOS installers are not code-signed, so you may see a warning the first time you open them.</li>
+    </ul>
+
+    <h2>Get it</h2>
+    <p>Download it from the <a href="/#download">download section</a>. If you installed from the apt or pacman repository, your normal update brings it in. The full list is on <a href="/releases.html#v0.7.0">What&rsquo;s new</a>, and bug reports are welcome on <a href="https://github.com/sabaoongfx/Open-Task-Manager/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+
+    <h2>Related reading</h2>
+    <ul class="related"><li><a href="/blog/memory-explained-rss-working-set-and-shared/">Memory Explained: RSS, Working Set, Shared and Cached</a></li><li><a href="/blog/why-your-browser-uses-so-much-memory/">Why Your Browser Uses So Much Memory, and What You Can Do About It</a></li><li><a href="/blog/how-to-end-a-stuck-process-safely/">How to End a Stuck Process Safely: SIGTERM, SIGKILL and End Task</a></li></ul>
+  </article>
+</main>
+<footer><span>Open Task Manager &middot; open source on <a href="https://github.com/sabaoongfx/Open-Task-Manager" target="_blank" rel="noopener">GitHub</a> &middot; built by <a href="https://sabaoon.dev" target="_blank" rel="noopener">sabaoon.dev</a></span></footer>
+<script>
+(function () {
+  // One browser and its helpers: resident memory counts the shared libraries in every row.
+  var demo = document.getElementById("demo-memory");
+  var rows = [
+    ["Browser", 455, 190], ["GPU process", 310, 120], ["Network service", 120, 30],
+    ["Tab: mail", 380, 210], ["Tab: video", 420, 250], ["Tab: docs", 290, 140],
+    ["Extension", 160, 40], ["Audio service", 95, 15]
+  ];
+  var inUse = 3200;
+  var body = demo.querySelector("tbody"), foot = demo.querySelector("tfoot");
+  var buttons = demo.querySelectorAll("[data-mode]");
+  function mb(n) { return n >= 1000 ? (n / 1000).toFixed(1) + " GB" : n + " MB"; }
+  function show(mode) {
+    var col = mode === "resident" ? 1 : 2, sum = 0;
+    body.textContent = foot.textContent = "";
+    rows.forEach(function (r) {
+      var tr = body.insertRow();
+      tr.insertCell().textContent = r[0];
+      var td = tr.insertCell();
+      td.className = "num";
+      td.textContent = mb(r[col]);
+      sum += r[col];
+    });
+    var total = foot.insertRow();
+    total.insertCell().textContent = "Browser group";
+    var cell = total.insertCell();
+    cell.className = "num";
+    cell.textContent = mb(sum);
+    var used = foot.insertRow();
+    if (sum > inUse * 0.6) used.className = "over";
+    used.insertCell().textContent = "Share of the 3.2 GB in use";
+    var share = used.insertCell();
+    share.className = "num";
+    share.textContent = Math.round(sum / inUse * 100) + "%";
+    buttons.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.mode === mode); });
+  }
+  buttons.forEach(function (b) { b.onclick = function () { show(b.dataset.mode); }; });
+  show("private");
+  demo.hidden = false;
+})();
+</script>
+</body></html>

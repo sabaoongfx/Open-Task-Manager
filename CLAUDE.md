@@ -41,6 +41,13 @@ There is no JS linter configured; `npm run build`'s `tsc` step (or `npx tsc --no
 macOS (their `cfg(windows)`/`cfg(target_os = "macos")` code never compiles on Linux; locally,
 `--target i686-pc-windows-gnu` covers the Windows side), `npm run build` + Playwright, and
 `npm audit` + `cargo audit`. Run the same Clippy command before pushing: warnings fail CI.
+CI never runs `tauri build` or builds installers; see Dependencies for what that misses.
+
+When building another checkout or a `git worktree` of this repo, give it its own
+`CARGO_TARGET_DIR`: sharing the root `target/` once left a stale `otm-core` from a `main`-based
+worktree, and the build then failed with a missing `Monitor::try_new` that was in the source.
+`cargo clean -p otm-core -p otm -p open-task-manager` clears that. Keep a separate target on the
+main disk, not under `/tmp`: `/tmp` is a 6.8 GB tmpfs, and one Tauri release build filled it.
 
 ## Architecture
 
@@ -434,10 +441,15 @@ don't rename those files.
     fragile. The floor is the CI image's glibc (2.35, Ubuntu 22.04); to reach older distros, build
     on an older image instead.
   - Donation link: the owner has none, so the AppStream file has no `<url type="donation">`.
-- **appimagehub.com**: not listed yet. It's a separate Pling/OpenDesktop store with no PR flow: the
-  owner adds it by hand (opendesktop.org account, then "Add Product") and either re-uploads the
-  AppImage each release or links the versionless `releases/latest/download/` URL. It blocks
-  automated requests (403), so check the listing in a browser.
+- **appimagehub.com**: **listed since 2026-12-18** (category System Monitoring), added by hand by
+  the owner from their opendesktop.org account. It's a separate Pling/OpenDesktop store with no PR
+  flow. The file is a link to the versionless
+  `releases/latest/download/Open-Task-Manager-x86_64.AppImage`, not an upload, so downloads follow
+  new releases by themselves; only the listing's version field (and its text and screenshots) must
+  be edited by hand after a release. Archived files are download-locked. Gallery: the five
+  `docs/screenshot-*.png` (processes, performance, terminal, disk usage, processes dark). License
+  MIT, no CC-BY credits (the Simple Icons are CC0). It blocks automated requests (403), so check
+  and edit the listing in a browser.
 - **Flathub: not viable; don't write a Flathub manifest.** Flathub's rules forbid AI-generated
   or AI-assisted manifests and AI-opened submission PRs, and won't grant sandbox-escape exceptions
   (`--talk-name=org.freedesktop.Flatpak`, needed by any task manager to see host processes) when
@@ -457,16 +469,34 @@ don't rename those files.
 ### Dependencies and action pins
 
 The `tauri` crate and `@tauri-apps/api` must be on the same minor version or Tauri refuses to
-build, so `package.json` pins the npm side with `~`; move both together. Pushes and PRs run no
-workflows (only `v*` tags, manual runs and published releases do), so build and test locally, and
-remember that Linux and macOS are first compiled by the release run.
+build, so `package.json` pins the npm side with `~`; move both together. That check lives in
+`tauri build`, which CI doesn't run, so a PR that breaks it still passes CI. Dependabot's npm group
+does this: #35 moved `@tauri-apps/api` to 2.13 with the crate still on 2.12. The fix is
+`cargo update -p tauri -p tauri-build -p tauri-plugin -p tauri-utils -p tauri-plugin-opener
+-p tauri-runtime -p tauri-runtime-wry -p tauri-codegen -p tauri-macros` (`-p tauri` alone fails to
+resolve), then `npx tauri build --no-bundle`. A stale local crates index can hide the new version;
+check crates.io. Tauri 2.13 also moved the GTK bindings to newer releases.
 
 `.github/dependabot.yaml` opens weekly update PRs for GitHub Actions, Cargo (the root workspace
 covers `core`, `tui` and `src-tauri`) and npm, with minor and patch updates grouped. Workflows pin
 actions to a major tag (`@v7`), except `tauri-apps/tauri-action`, which is pinned to
 `@action-v1.0.0` because its releases are tagged `action-v*`. Major bumps arrive as their own PRs;
 read the release notes for breaking input changes before merging. Workflows can't be run locally,
-so check the next release's run after merging an action bump.
+so after an action, Tauri or GTK bump, test-build the installers by hand (below).
+
+Merging several Dependabot PRs: the Cargo ones edit neighbouring lines of `core/Cargo.toml`'s
+Windows dependencies and of `Cargo.lock`, so merging one makes the next conflict. Merge one at a
+time, and let CI pass on each updated branch before merging it. `gh pr update-branch <N>` brings
+a PR up to date and starts CI; `@dependabot rebase` went unanswered. Resolve a lockfile conflict by
+taking `main`'s `Cargo.lock` and repeating the PR's `cargo update`. Once you push a commit to a
+Dependabot branch, Dependabot stops rebasing it.
+
+To test-build every installer and `otm` archive without releasing, run
+`gh workflow run release.yaml --ref main`. tauri-action then makes a draft release named after the
+branch ("main"). The upload steps run only for tags, so nothing else changes. Download what you
+need to try (`gh release download main -p '*.AppImage'`), then `gh release delete main --yes`.
+It takes about 20 minutes, mostly waiting for macOS runners. Last done 2026-12-18 on `cad90b9`
+(Tauri 2.13.1): every job passed, and the AppImage ran.
 
 ### Releasing
 
@@ -479,6 +509,7 @@ so check the next release's run after merging an action bump.
 3. Publish the draft. That triggers `publish-linux.yaml` (apt/pacman repos on Pages, AUR).
 4. Rebuild `website/app/` if `src/` changed (best done in the version-bump PR), then deploy the
    site with `npx wrangler deploy` from an up-to-date `main`.
+5. Ask the owner to update the version on the appimagehub.com listing (by hand, in a browser).
 
 How a release was cut (0.6.0): the version bump and release notes went through a PR into `main`
 (`gh pr create`, then `gh pr merge --merge --delete-branch`). The tag was pushed from the merged

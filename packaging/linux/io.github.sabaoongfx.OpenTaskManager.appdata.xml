@@ -87,6 +87,19 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="0.7.0" date="2026-12-18">
+      <description>
+        <p>Memory numbers that add up, a disk report in otm, and End task that says when it fails.</p>
+        <ul>
+          <li>Linux: the Memory column shows each process's private memory, so group totals add up</li>
+          <li>otm disk prints a disk usage report without opening the full-screen interface</li>
+          <li>End task says when a process couldn't be ended, and why</li>
+          <li>Each refresh costs about half as much on Linux</li>
+          <li>Full names for scripts whose names Linux cuts short</li>
+          <li>The AppImage can update itself with AppImageUpdate</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-13">
       <description>
         <p>One search box, a graph for every processor, and much more on Windows.</p>

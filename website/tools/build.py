@@ -47,7 +47,28 @@ CONTROLS = '''<section class="tool-panel" id="panel">
     </div>
   </section>'''
 
+# Tools that www.sabaoon.dev/tools/ also has (otm slug -> www slug). Both hosts sit in the same
+# Search Console domain property, so these pages compete with near-copies there. They stay usable
+# and linked from the hub, but are noindex and left out of sitemap.xml. Checked against the live
+# www sitemap on 2026-12-21; only the three seeded SVG generators are unique to this site.
+WWW_TWIN = {
+    "box-shadow-generator": "box-shadow-generator", "case-converter": "case-converter",
+    "color-converter": "color-converter", "color-palette-generator": "color-palette-generator",
+    "css-gradient-generator": "css-gradient-generator", "hash-generator": "hash-generator",
+    "image-compressor": "image-compressor", "json-formatter": "json-formatter",
+    "jwt-decoder": "jwt-decoder", "lorem-ipsum-generator": "lorem-ipsum-generator",
+    "password-generator": "password-generator", "qr-code-generator": "qr-code-generator",
+    "regex-tester": "regex-tester", "uuid-generator": "uuid-generator", "word-counter": "word-counter",
+    "base64-encoder-decoder": "base64", "url-encoder-decoder": "url-encode-decode",
+    "unix-timestamp-converter": "timestamp-converter", "text-diff-checker": "text-diff",
+    "svg-to-png-converter": "svg-to-png",
+}
+INDEX = "index,follow,max-image-preview:large"
+NOINDEX = "noindex,follow"
+
 BY = dict((t["slug"], t) for t in TOOLS)
+unknown = set(WWW_TWIN) - set(BY)
+assert not unknown, "WWW_TWIN names tools not in catalog.py: %s" % sorted(unknown)
 GROUP_NAME = dict(GROUPS)
 
 
@@ -56,7 +77,7 @@ def topbar():
     return '<div class="topbar">\n  %s\n  <nav class="topnav">%s%s</nav>\n</div>' % (BRAND, links, GH)
 
 
-def head(title, desc, path, lds):
+def head(title, desc, path, lds, robots=INDEX):
     url = SITE + path
     ld = "".join('<script type="application/ld+json">%s</script>\n' % json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in lds)
     return '''<!doctype html><html lang="en"><head>
@@ -64,7 +85,7 @@ def head(title, desc, path, lds):
 <title>%(t)s</title>
 <meta name="description" content="%(d)s">
 <link rel="canonical" href="%(u)s">
-<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="robots" content="%(r)s">
 <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Open Task Manager">
@@ -75,7 +96,7 @@ def head(title, desc, path, lds):
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>:root{color-scheme:light;box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/tools/tools.css">
-%(ld)s</head>''' % dict(t=E(title), d=E(desc), u=url, s=SITE, ld=ld)
+%(ld)s</head>''' % dict(t=E(title), d=E(desc), u=url, s=SITE, ld=ld, r=robots)
 
 
 def crumbs(name, path):
@@ -123,7 +144,8 @@ def tool_page(t):
         body = '<section class="tool-ui" id="app" aria-label="%s">%s</section>' % (E(t["name"]), t["ui"])
         scripts = ('<script src="/tools/vendor/qrcode.js" defer></script>\n' if t["slug"] == "qr-code-generator" else "") + '<script src="/tools/utils.js" defer></script>'
         tool_attr = t["tool"]
-    return head(t["title"], t["desc"], path, [app_ld, bc, faq_ld]) + '''
+    robots = NOINDEX if t["slug"] in WWW_TWIN else INDEX
+    return head(t["title"], t["desc"], path, [app_ld, bc, faq_ld], robots) + '''
 <body data-tool="%(tool)s">
 %(top)s
 %(cb)s
@@ -204,7 +226,7 @@ def update_sitemap():
     p = os.path.join(SITE_DIR, "sitemap.xml")
     s = open(p, encoding="utf-8").read()
     s = re.sub(r"  <url>\s*<loc>%s/tools/[^<]*</loc>\s*</url>\n?" % re.escape(SITE), "", s)
-    locs = [SITE + "/tools/"] + ["%s/tools/%s/" % (SITE, t["slug"]) for t in TOOLS]
+    locs = [SITE + "/tools/"] + ["%s/tools/%s/" % (SITE, t["slug"]) for t in TOOLS if t["slug"] not in WWW_TWIN]
     block = "".join("  <url>\n    <loc>%s</loc>\n  </url>\n" % l for l in locs)
     anchor = "<loc>%s/releases</loc>\n  </url>\n" % SITE
     assert anchor in s, "releases entry not found in sitemap.xml"

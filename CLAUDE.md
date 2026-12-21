@@ -284,6 +284,12 @@ uploaded. A new tool means a `catalog.py` entry, a function in `utils.js` and a 
 class name from `site.css` (it already defines `.panel`) and don't name a form control `length`
 (it collides with `form.elements.length`).
 
+**20 of the 23 tools are `noindex,follow` and left out of `sitemap.xml` on purpose** (2026-12-21):
+`www.sabaoon.dev/tools/` has the same tool (map `WWW_TWIN` in `tools/build.py`, otm slug -> www slug),
+and both hosts are in one Search Console domain property, so the copies competed with each other. Only
+the three seeded SVG generators stay indexed. The pages still work and the hub still links them. Before
+adding a tool, check whether www has it; if so, add it to `WWW_TWIN`.
+
 `website/blog/` is a hand-written blog: `blog/index.html` (posts grouped by topic) plus one folder per
 post (`blog/<slug>/index.html`), styled by `blog/blog.css` alone (blog pages don't load `site.css`, so
 `blog.css` carries its own copy of the `.crumbs` rules), each post with its own short menu (Features,

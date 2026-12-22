@@ -20,8 +20,12 @@
   <a href="https://otm.sabaoon.dev/"><strong>otm.sabaoon.dev</strong></a> (website &amp; live demo) ·
   <a href="#install">Install</a> ·
   <a href="#terminal-ui-otm">Terminal UI</a> ·
-  <a href="#development">Development</a>
+  <a href="#development">Development</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
 </p>
+
+> The app UI speaks English and Simplified Chinese: it follows the system language on first
+> launch, and Settings has a language switch. 界面支持中英文，见 [README.zh-CN.md](README.zh-CN.md)。
 
 ---
 

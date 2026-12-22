@@ -11,6 +11,8 @@ import StartupAppsPane from "./StartupApps";
 import ServicesPane from "./Services";
 import AppHistoryPane from "./AppHistory";
 import DiskUsagePane from "./DiskUsage";
+import SettingsPane from "./Settings";
+import { t, useT } from "./i18n";
 import { measureScrollbarWidth } from "./scrollbar";
 import {
   IconDetails,
@@ -43,16 +45,22 @@ const SEARCHABLE_TABS = ["processes", "details", "services"];
 function endFailureMessage(pids: number[], endedCount: number, processes: ProcessInfo[]): string | null {
   const failed = pids.length - endedCount;
   if (failed === 0) return null;
-  const reason = "It may belong to another user or need administrator rights.";
+  const reason = t("It may belong to another user or need administrator rights.");
   if (pids.length === 1) {
     const name = processes.find((p) => p.pid === pids[0])?.name ?? `PID ${pids[0]}`;
-    return `Couldn't end ${name}. ${reason}`;
+    return t("Couldn't end {name}. {reason}", { name, reason });
   }
-  if (endedCount === 0) return `Couldn't end any of the ${pids.length} processes. ${reason}`;
-  return `Ended ${endedCount} of ${pids.length} processes. The others may belong to another user or need administrator rights.`;
+  if (endedCount === 0) {
+    return t("Couldn't end any of the {count} processes. {reason}", { count: pids.length, reason });
+  }
+  return t("Ended {ended} of {total} processes. The others may belong to another user or need administrator rights.", {
+    ended: endedCount,
+    total: pids.length,
+  });
 }
 
 function App() {
+  const t = useT();
   const [activeTab, setActiveTab] = useState("processes");
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
   const [stats, setStats] = useState<SystemStats | null>(null);
@@ -172,7 +180,7 @@ function App() {
         <div className="sidebar-brand">
           <button
             className="menu-btn"
-            aria-label="Toggle sidebar"
+            aria-label={t("Toggle sidebar")}
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
           >
             <IconMenu />
@@ -194,20 +202,20 @@ function App() {
                 setActiveTab(item.key);
                 if (item.key === "disk") setDiskOpened(true);
               }}
-              title={sidebarCollapsed ? item.label : undefined}
+              title={sidebarCollapsed ? t(item.label) : undefined}
             >
               <item.icon />
-              <span className="nav-label">{item.label}</span>
+              <span className="nav-label">{t(item.label)}</span>
             </button>
           ))}
         </nav>
         <button
           className={`nav-item settings ${activeTab === "settings" ? "active" : ""}`}
           onClick={() => setActiveTab("settings")}
-          title={sidebarCollapsed ? "Settings" : undefined}
+          title={sidebarCollapsed ? t("Settings") : undefined}
         >
           <IconSettings />
-          <span className="nav-label">Settings</span>
+          <span className="nav-label">{t("Settings")}</span>
         </button>
       </aside>
 
@@ -215,8 +223,8 @@ function App() {
         <label className="top-search">
           <IconSearch size={14} />
           <input
-            aria-label="Search"
-            placeholder="Type a name, publisher, or PID..."
+            aria-label={t("Search")}
+            placeholder={t("Type a name, publisher, or PID...")}
             value={filter}
             disabled={!SEARCHABLE_TABS.includes(activeTab)}
             onChange={(e) => setFilter(e.currentTarget.value)}
@@ -225,7 +233,7 @@ function App() {
         {endNotice && (
           <div className="end-notice" role="alert">
             <span>{endNotice}</span>
-            <button className="end-notice-close" aria-label="Dismiss" onClick={() => setEndNotice(null)}>
+            <button className="end-notice-close" aria-label={t("Dismiss")} onClick={() => setEndNotice(null)}>
               ×
             </button>
           </div>
@@ -251,10 +259,12 @@ function App() {
             view={processView}
             onEndTask={endPids}
           />
+        ) : activeTab === "settings" ? (
+          <SettingsPane />
         ) : (
           <div className="placeholder-pane">
-            <p>{NAV_ITEMS.find((n) => n.key === activeTab)?.label ?? "Settings"}</p>
-            <span>Not implemented yet</span>
+            <p>{NAV_ITEMS.find((n) => n.key === activeTab)?.label ?? ""}</p>
+            <span>{t("Not implemented yet")}</span>
           </div>
         )}
         {/* Kept mounted (just hidden) after the first visit, so a scan and its open folders

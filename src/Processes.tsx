@@ -6,6 +6,7 @@ import { matchesProcess } from "./search";
 import ContextMenu, { useContextMenu } from "./ContextMenu";
 import { measureScrollbarWidth } from "./scrollbar";
 import { IconChevronDown, IconLeafPair, IconProhibit, IconRunNewTask } from "./icons";
+import { useT } from "./i18n";
 
 type SortKey = "name" | "cpu_usage" | "memory" | "pid" | "disk_bytes_per_sec";
 
@@ -106,6 +107,7 @@ export default function ProcessesPane({
   view: ReturnType<typeof useProcessTableState>;
   onEndTask: (pids: number[]) => Promise<void>;
 }) {
+  const t = useT();
   const {
     sortKey, setSortKey,
     sortDesc, setSortDesc,
@@ -192,12 +194,12 @@ export default function ProcessesPane({
   return (
     <>
       <div className="panel-header">
-        <h1>Processes</h1>
+        <h1>{t("Processes")}</h1>
         <div className="spacer" />
         <div className="toolbar">
           <button className="toolbar-btn" disabled>
             <IconRunNewTask size={20} />
-            Run new task
+            {t("Run new task")}
           </button>
           <button
             className="toolbar-btn danger"
@@ -205,14 +207,14 @@ export default function ProcessesPane({
             onClick={endTask}
           >
             <IconProhibit size={20} />
-            End task
+            {t("End task")}
           </button>
           <button
             className={`toolbar-btn ${compact ? "active" : ""}`}
             onClick={() => setCompact(!compact)}
           >
             <IconLeafPair size={20} />
-            Efficiency mode
+            {t("Efficiency mode")}
           </button>
         </div>
       </div>
@@ -223,7 +225,7 @@ export default function ProcessesPane({
       >
         <div className="table-head">
           <div className="col col-name" onClick={() => toggleSort("name")}>
-            Name {sortArrow("name")}
+            {t("Name")} {sortArrow("name")}
           </div>
           <div className="col col-pid" onClick={() => toggleSort("pid")}>
             PID {sortArrow("pid")}
@@ -236,13 +238,13 @@ export default function ProcessesPane({
             <span className="total-value">
               {stats ? `${((stats.used_memory / stats.total_memory) * 100).toFixed(0)}%` : "…"}
             </span>
-            <span className="total-label">Memory {sortArrow("memory")}</span>
+            <span className="total-label">{t("Memory")} {sortArrow("memory")}</span>
           </div>
           <div className="col col-disk" onClick={() => toggleSort("disk_bytes_per_sec")}>
             <span className="total-value">
               {stats ? `${stats.disk_active_percent.toFixed(0)}%` : "…"}
             </span>
-            <span className="total-label">Disk {sortArrow("disk_bytes_per_sec")}</span>
+            <span className="total-label">{t("Disk")} {sortArrow("disk_bytes_per_sec")}</span>
           </div>
           <div className="col-spacer" />
         </div>
@@ -259,7 +261,7 @@ export default function ProcessesPane({
                     <span className={`chevron ${collapsed[category.key] ? "collapsed" : ""}`}>
                       <IconChevronDown size={12} />
                     </span>
-                    {category.label} ({category.nameGroups.length})
+                    {t(category.label)} ({category.nameGroups.length})
                   </span>
                   <span className="group-header-col" style={{ width: 90 }} />
                   <span className="group-header-col" style={{ width: 90 }} />
@@ -396,7 +398,7 @@ export default function ProcessesPane({
             }}
           >
             <IconProhibit size={14} />
-            End task
+            {t("End task")}
           </button>
         </ContextMenu>
       )}

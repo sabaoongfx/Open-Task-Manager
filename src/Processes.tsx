@@ -315,7 +315,7 @@ export default function ProcessesPane({
                             ) : (
                               <span className="chevron-spacer" />
                             )}
-                            <ProcIcon name={ng.name} />
+                            <ProcIcon name={ng.name} pid={ng.instances[0]?.pid} />
                             {ng.name}
                             {isMulti && ` (${ng.instances.length})`}
                           </div>

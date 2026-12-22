@@ -1083,3 +1083,8 @@ body {
 .treemap-tooltip-meta {
   color: var(--text-muted);
 }
+
+/* Real executable icons extracted by the Tauri backend are PNG images. */
+.proc-icon-image {
+  object-fit: contain;
+}

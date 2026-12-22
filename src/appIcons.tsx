@@ -1,3 +1,5 @@
+import { useProcessIcon } from "./processIcons";
+
 const rawIcons = import.meta.glob("./assets/brand-icons/*.svg", {
   eager: true,
   query: "?raw",
@@ -322,7 +324,21 @@ export function findBrandIcon(name: string): BrandIcon | null {
   return icon;
 }
 
-export function ProcIcon({ name, size = 20 }: { name: string; size?: number }) {
+export function ProcIcon({ name, pid, size = 20 }: { name: string; pid?: number; size?: number }) {
+  // Inside Tauri the real executable icon wins; browsers/mock data fall through to brand icons.
+  const systemIcon = useProcessIcon(pid, name);
+  if (systemIcon) {
+    return (
+      <img
+        src={systemIcon}
+        width={size}
+        height={size}
+        className="proc-icon-svg proc-icon-image"
+        alt=""
+        draggable={false}
+      />
+    );
+  }
   const brand = findBrandIcon(name);
   if (brand === OWN_ICON) {
     // Relative, not "/...": the website embeds this build under a subfolder (see CLAUDE.md).

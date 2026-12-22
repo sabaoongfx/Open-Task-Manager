@@ -111,7 +111,7 @@ export default function DetailsPane({
               }}
             >
               <div className="col col-name">
-                <ProcIcon name={p.name} />
+                <ProcIcon name={p.name} pid={p.pid} />
                 {p.name}
               </div>
               <div className="col col-pid">{p.pid}</div>

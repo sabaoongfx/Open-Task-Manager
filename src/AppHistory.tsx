@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ProcIcon } from "./appIcons";
 import { formatUptime } from "./format";
 import type { AppHistoryEntry } from "./types";
+import { useT } from "./i18n";
 
 export default function AppHistoryPane({
   entries,
@@ -10,6 +11,7 @@ export default function AppHistoryPane({
   entries: AppHistoryEntry[];
   onDeleteHistory: () => Promise<void>;
 }) {
+  const t = useT();
   const [sinceLabel] = useState(() =>
     new Date().toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "2-digit" })
   );
@@ -17,24 +19,24 @@ export default function AppHistoryPane({
   return (
     <>
       <div className="panel-header">
-        <h1>App history</h1>
+        <h1>{t("App history")}</h1>
       </div>
 
       <div className="history-meta">
-        <p>CPU time accumulated since this app was opened ({sinceLabel}).</p>
+        <p>{t("CPU time accumulated since this app was opened ({date}).", { date: sinceLabel })}</p>
         <button className="link-btn" onClick={onDeleteHistory}>
-          Delete usage history
+          {t("Delete usage history")}
         </button>
       </div>
 
       <div className="process-table">
         <div className="table-head">
-          <div className="col col-name">Name</div>
-          <div className="col col-cputime">CPU time</div>
+          <div className="col col-name">{t("Name")}</div>
+          <div className="col col-cputime">{t("CPU time")}</div>
           <div className="col-spacer" />
         </div>
         <div className="table-body">
-          {entries.length === 0 && <div className="empty-hint">Still gathering data…</div>}
+          {entries.length === 0 && <div className="empty-hint">{t("Still gathering data…")}</div>}
           {entries.map((r) => (
             <div key={r.name} className="row">
               <div className="col col-name">

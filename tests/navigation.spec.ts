@@ -27,9 +27,20 @@ for (const label of TABS) {
   });
 }
 
-test("Settings shows the placeholder", async ({ page }) => {
+test("Settings shows the language options", async ({ page }) => {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.locator(".placeholder-pane")).toContainText("Not implemented yet");
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "English" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "简体中文" })).toBeVisible();
+});
+
+test("switching the language to Simplified Chinese translates the UI", async ({ page }) => {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("radio", { name: "简体中文" }).click();
+  await expect(page.getByRole("heading", { name: "设置" })).toBeVisible();
+  await page.getByRole("button", { name: "进程", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "进程" })).toBeVisible();
+  await expect(page.getByPlaceholder("输入名称、发布者或 PID…")).toBeVisible();
 });
 
 test("sidebar can be collapsed and expanded", async ({ page }) => {

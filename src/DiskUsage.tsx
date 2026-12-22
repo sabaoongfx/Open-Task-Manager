@@ -5,6 +5,7 @@ import { isTauri, mockDiskScan, mockDiskScanProgress } from "./mockData";
 import type { DiskNode, DiskScan } from "./types";
 import { extensionOf, formatSize } from "./format";
 import { IconChevronDown, IconFile, IconFolder, IconProhibit, IconSearch } from "./icons";
+import { t, useT } from "./i18n";
 
 // The first eight extensions by size get a categorical hue each (validated light/dark pairs);
 // everything else, including folded "smaller items", is neutral gray.
@@ -20,7 +21,16 @@ function isDarkTheme(): boolean {
 }
 
 function extLabel(ext: string): string {
-  return ext ? `.${ext}` : "(no extension)";
+  return ext ? `.${ext}` : t("(no extension)");
+}
+
+/** The core folds small children into rows named "N smaller items"; localize that label. */
+function nodeLabel(node: DiskNode): string {
+  if (node.kind === "other") {
+    const count = node.name.split(" ")[0];
+    return t("{count} smaller items", { count });
+  }
+  return node.name;
 }
 
 function percent(part: number, whole: number): number {
@@ -292,7 +302,7 @@ function Treemap({ root, colorFor, selectedKey, selectedExt, onSelect }: Treemap
         if (hit) onSelect(hit.tile.key);
       }}
     >
-      <canvas ref={canvasRef} style={{ width: size.w, height: size.h }} aria-label="Treemap of disk usage" />
+      <canvas ref={canvasRef} style={{ width: size.w, height: size.h }} aria-label={t("Treemap of disk usage")} />
       {hover && (
         <div
           className="treemap-tooltip"
@@ -301,10 +311,12 @@ function Treemap({ root, colorFor, selectedKey, selectedExt, onSelect }: Treemap
             top: hover.y + 18 > size.h - 60 ? hover.y - 58 : hover.y + 18,
           }}
         >
-          <div className="treemap-tooltip-name">{hover.tile.node.name}</div>
+          <div className="treemap-tooltip-name">{nodeLabel(hover.tile.node)}</div>
           <div className="treemap-tooltip-meta">
             {formatSize(hover.tile.node.size)}
-            {hover.tile.node.kind === "file" ? ` · ${extLabel(hover.tile.ext)}` : ` · ${hover.tile.node.files.toLocaleString()} files`}
+            {hover.tile.node.kind === "file"
+              ? ` · ${extLabel(hover.tile.ext)}`
+              : ` · ${t("{files} files", { files: hover.tile.node.files.toLocaleString() })}`}
           </div>
         </div>
       )}
@@ -323,6 +335,7 @@ interface DiskUsagePaneProps {
 }
 
 function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePaneProps) {
+  const t = useT();
   const [target, setTarget] = useState("");
   const [scan, setScan] = useState<DiskScan | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -336,10 +349,7 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
   // The most recently started scan: results of any older one are ignored.
   const latestScan = useRef<Promise<DiskScan> | null>(null);
 
-  const locations = useMemo(
-    () => [{ label: "Home folder", path: "" }, ...mountPoints.map((m) => ({ label: m, path: m }))],
-    [mountPoints]
-  );
+  const locations = [{ label: t("Home folder"), path: "" }, ...mountPoints.map((m) => ({ label: m, path: m }))];
   const isCustomTarget = !locations.some((l) => l.path === target);
 
   useEffect(() => {
@@ -452,12 +462,12 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
   return (
     <>
       <div className="panel-header">
-        <h1>Disk usage</h1>
+        <h1>{t("Disk usage")}</h1>
         <div className="spacer" />
         <div className="toolbar disk-toolbar">
           <select
             className="disk-location"
-            aria-label="Location"
+            aria-label={t("Location")}
             value={isCustomTarget ? "__custom" : target}
             onChange={(e) => {
               if (e.currentTarget.value !== "__custom") setTarget(e.currentTarget.value);
@@ -473,8 +483,8 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
           </select>
           <input
             className="disk-path"
-            aria-label="Folder to scan"
-            placeholder="Home folder, or type a path"
+            aria-label={t("Folder to scan")}
+            placeholder={t("Home folder, or type a path")}
             value={target}
             disabled={scanning}
             onChange={(e) => setTarget(e.currentTarget.value)}
@@ -485,12 +495,12 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
           {scanning ? (
             <button className="toolbar-btn danger" onClick={stopScan} disabled={!isTauri()}>
               <IconProhibit size={20} />
-              Stop
+              {t("Stop")}
             </button>
           ) : (
             <button className="toolbar-btn" onClick={() => startScan(target.trim())}>
               <IconSearch size={20} />
-              Scan
+              {t("Scan")}
             </button>
           )}
         </div>
@@ -499,7 +509,7 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
       {(scan || scanning || error) && (
         <div className="history-meta">
           {scanning ? (
-            <span>Scanning… {progress.toLocaleString()} files</span>
+            <span>{t("Scanning… {files} files", { files: progress.toLocaleString() })}</span>
           ) : error ? (
             <span className="disk-error">{error}</span>
           ) : (
@@ -507,13 +517,15 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
               <>
                 <span>{scan.path}</span>
                 <span>{formatSize(scan.root.size)}</span>
-                <span>{scan.root.files.toLocaleString()} files</span>
+                <span>{t("{files} files", { files: scan.root.files.toLocaleString() })}</span>
                 {scan.errors > 0 && (
                   <span>
-                    {scan.errors.toLocaleString()} folder{scan.errors === 1 ? "" : "s"} couldn't be read
+                    {scan.errors === 1
+                      ? t("{count} folder couldn't be read", { count: "1" })
+                      : t("{count} folders couldn't be read", { count: scan.errors.toLocaleString() })}
                   </span>
                 )}
-                {scan.cancelled && <span>Stopped early — sizes are partial</span>}
+                {scan.cancelled && <span>{t("Stopped early — sizes are partial")}</span>}
               </>
             )
           )}
@@ -522,11 +534,11 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
 
       {!scan ? (
         <div className="placeholder-pane">
-          <p>{scanning ? "Scanning…" : "See what's using your disk"}</p>
+          <p>{scanning ? t("Scanning…") : t("See what's using your disk")}</p>
           <span>
             {scanning
-              ? "Scanning your home folder. A whole drive can take a minute."
-              : "Pick a drive or folder above and press Scan."}
+              ? t("Scanning your home folder. A whole drive can take a minute.")
+              : t("Pick a drive or folder above and press Scan.")}
           </span>
         </div>
       ) : (
@@ -537,10 +549,10 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
               style={{ ["--scrollbar-width" as string]: `${scrollbarWidth}px` }}
             >
               <div className="table-head">
-                <div className="col col-du-name">Name</div>
-                <div className="col col-size">Size</div>
-                <div className="col col-percent">% of folder</div>
-                <div className="col col-files">Files</div>
+                <div className="col col-du-name">{t("Name")}</div>
+                <div className="col col-size">{t("Size")}</div>
+                <div className="col col-percent">{t("% of folder")}</div>
+                <div className="col col-files">{t("Files")}</div>
               </div>
               <div className="table-body">
                 {rows.map(({ node, key, parentKey, depth }) => {
@@ -581,7 +593,7 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
                         <span className="disk-node-icon" style={node.kind === "file" ? { color: colorFor(extensionOf(node.name), "file") } : undefined}>
                           {node.kind === "file" ? <IconFile size={14} /> : <IconFolder size={14} />}
                         </span>
-                        <span className="disk-node-name">{node.name}</span>
+                        <span className="disk-node-name">{nodeLabel(node)}</span>
                       </div>
                       <div className="col col-size">{formatSize(node.size)}</div>
                       <div className="col col-percent">
@@ -602,9 +614,9 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
               style={{ ["--scrollbar-width" as string]: `${scrollbarWidth}px` }}
             >
               <div className="table-head">
-                <div className="col col-ext">Extension</div>
-                <div className="col col-size">Size</div>
-                <div className="col col-files">Files</div>
+                <div className="col col-ext">{t("Extension")}</div>
+                <div className="col col-size">{t("Size")}</div>
+                <div className="col col-files">{t("Files")}</div>
               </div>
               <div className="table-body">
                 {scan.extensions.map((e) => (
@@ -612,7 +624,7 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
                     key={e.ext}
                     className={`row ${selectedExt === e.ext ? "selected" : ""}`}
                     onClick={() => setSelectedExt(selectedExt === e.ext ? null : e.ext)}
-                    title={`${percent(e.size, totalExtSize).toFixed(1)}% of all file bytes`}
+                    title={t("{percent}% of all file bytes", { percent: percent(e.size, totalExtSize).toFixed(1) })}
                   >
                     <div className="col col-ext">
                       <span className="ext-swatch" style={{ background: colorFor(e.ext, "file") }} />
@@ -652,7 +664,7 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
               }}
             >
               <IconSearch size={14} />
-              Scan this folder
+              {t("Scan this folder")}
             </button>
           )}
           <button
@@ -663,7 +675,7 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
             }}
           >
             <IconFolder size={14} />
-            Show in file manager
+            {t("Show in file manager")}
           </button>
           <button
             className="context-menu-item"
@@ -673,7 +685,7 @@ function DiskUsagePane({ active, mountPoints, scrollbarWidth }: DiskUsagePanePro
             }}
           >
             <IconFile size={14} />
-            Copy path
+            {t("Copy path")}
           </button>
         </div>
       )}

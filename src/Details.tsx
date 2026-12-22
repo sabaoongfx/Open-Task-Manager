@@ -5,6 +5,7 @@ import { IconProhibit, IconRunNewTask } from "./icons";
 import { ProcIcon } from "./appIcons";
 import { matchesProcess } from "./search";
 import ContextMenu, { useContextMenu } from "./ContextMenu";
+import { useT } from "./i18n";
 
 type SortKey = "name" | "pid" | "status" | "user_name" | "cpu_usage" | "memory";
 
@@ -17,6 +18,7 @@ export default function DetailsPane({
   filter: string;
   onEndTask: (pids: number[]) => Promise<void>;
 }) {
+  const t = useT();
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDesc, setSortDesc] = useState(false);
   const [selectedPid, setSelectedPid] = useState<number | null>(null);
@@ -58,12 +60,12 @@ export default function DetailsPane({
   return (
     <>
       <div className="panel-header">
-        <h1>Details</h1>
+        <h1>{t("Details")}</h1>
         <div className="spacer" />
         <div className="toolbar">
           <button className="toolbar-btn" disabled>
             <IconRunNewTask size={20} />
-            Run new task
+            {t("Run new task")}
           </button>
           <button
             className="toolbar-btn danger"
@@ -71,7 +73,7 @@ export default function DetailsPane({
             onClick={() => selectedProcess && endTask(selectedProcess.pid)}
           >
             <IconProhibit size={20} />
-            End task
+            {t("End task")}
           </button>
         </div>
       </div>
@@ -79,22 +81,22 @@ export default function DetailsPane({
       <div className="process-table">
         <div className="table-head">
           <div className="col col-name" onClick={() => toggleSort("name")}>
-            Name {sortArrow("name")}
+            {t("Name")} {sortArrow("name")}
           </div>
           <div className="col col-pid" onClick={() => toggleSort("pid")}>
             PID {sortArrow("pid")}
           </div>
           <div className="col col-status" onClick={() => toggleSort("status")}>
-            Status {sortArrow("status")}
+            {t("Status")} {sortArrow("status")}
           </div>
           <div className="col col-user" onClick={() => toggleSort("user_name")}>
-            User name {sortArrow("user_name")}
+            {t("User name")} {sortArrow("user_name")}
           </div>
           <div className="col col-cpu" onClick={() => toggleSort("cpu_usage")}>
             CPU {sortArrow("cpu_usage")}
           </div>
           <div className="col col-mem" onClick={() => toggleSort("memory")}>
-            Memory {sortArrow("memory")}
+            {t("Memory")} {sortArrow("memory")}
           </div>
           <div className="col-spacer" />
         </div>
@@ -115,7 +117,7 @@ export default function DetailsPane({
                 {p.name}
               </div>
               <div className="col col-pid">{p.pid}</div>
-              <div className="col col-status">{p.status}</div>
+              <div className="col col-status">{t(p.status)}</div>
               <div className="col col-user">{p.user_name ?? "—"}</div>
               <div className="col col-cpu">{p.cpu_usage.toFixed(1)}%</div>
               <div className="col col-mem">{formatBytes(p.memory)}</div>
@@ -129,7 +131,7 @@ export default function DetailsPane({
         <ContextMenu x={menu.x} y={menu.y}>
           <button className="context-menu-item danger" onClick={() => endTask(menu.target)}>
             <IconProhibit size={14} />
-            End task
+            {t("End task")}
           </button>
         </ContextMenu>
       )}

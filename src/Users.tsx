@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ProcessInfo, SystemStats } from "./types";
 import { formatBytes, formatRate } from "./format";
 import { IconChevronDown, IconRunNewTask } from "./icons";
+import { useT } from "./i18n";
 
 interface UserGroup {
   user: string;
@@ -40,6 +41,7 @@ export default function UsersPane({
   stats: SystemStats | null;
   onEndTask: (pids: number[]) => Promise<void>;
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [selectedUser, setSelectedUser] = useState<string | null>(null);
 
@@ -55,25 +57,25 @@ export default function UsersPane({
   return (
     <>
       <div className="panel-header">
-        <h1>Users</h1>
+        <h1>{t("Users")}</h1>
         <div className="spacer" />
         <div className="toolbar">
           <button className="toolbar-btn" disabled>
             <IconRunNewTask size={20} />
-            Run new task
+            {t("Run new task")}
           </button>
           <button className="toolbar-btn danger" disabled={!selectedGroup} onClick={disconnect}>
-            Disconnect
+            {t("Disconnect")}
           </button>
           <button className="toolbar-btn" disabled>
-            Manage user accounts
+            {t("Manage user accounts")}
           </button>
         </div>
       </div>
 
       <div className="process-table">
         <div className="table-head">
-          <div className="col col-name">User</div>
+          <div className="col col-name">{t("User")}</div>
           <div className="col col-cpu">
             <span className="total-value">{stats ? `${stats.cpu_usage.toFixed(0)}%` : "…"}</span>
             <span className="total-label">CPU</span>
@@ -82,11 +84,11 @@ export default function UsersPane({
             <span className="total-value">
               {stats ? `${((stats.used_memory / stats.total_memory) * 100).toFixed(0)}%` : "…"}
             </span>
-            <span className="total-label">Memory</span>
+            <span className="total-label">{t("Memory")}</span>
           </div>
           <div className="col col-disk">
             <span className="total-value">{stats ? `${stats.disk_active_percent.toFixed(0)}%` : "…"}</span>
-            <span className="total-label">Disk</span>
+            <span className="total-label">{t("Disk")}</span>
           </div>
           <div className="col-spacer" />
         </div>
@@ -114,7 +116,7 @@ export default function UsersPane({
                     >
                       <IconChevronDown size={11} />
                     </span>
-                    {g.user} ({g.instances.length})
+                    {t(g.user)} ({g.instances.length})
                   </div>
                   <div className="col col-cpu">{g.totalCpu.toFixed(1)}%</div>
                   <div className="col col-mem">{formatBytes(g.totalMemory)}</div>

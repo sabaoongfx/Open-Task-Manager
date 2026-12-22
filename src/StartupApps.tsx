@@ -6,6 +6,7 @@ import { isReadOnlyList } from "./platform";
 import ContextMenu, { useContextMenu } from "./ContextMenu";
 import { ProcIcon } from "./appIcons";
 import { IconPlay, IconProhibit, IconRunNewTask } from "./icons";
+import { useT } from "./i18n";
 
 function impactFor(app: StartupAppInfo, processes: ProcessInfo[]): "High" | "Medium" | "Low" | "None" {
   const needle = app.name.toLowerCase();
@@ -20,6 +21,7 @@ function impactFor(app: StartupAppInfo, processes: ProcessInfo[]): "High" | "Med
 }
 
 export default function StartupAppsPane({ processes }: { processes: ProcessInfo[] }) {
+  const t = useT();
   const [apps, setApps] = useState<StartupAppInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -58,12 +60,12 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
   return (
     <>
       <div className="panel-header">
-        <h1>Startup apps</h1>
+        <h1>{t("Startup apps")}</h1>
         <div className="spacer" />
         <div className="toolbar">
           <button className="toolbar-btn" disabled>
             <IconRunNewTask size={20} />
-            Run new task
+            {t("Run new task")}
           </button>
           <button
             className="toolbar-btn"
@@ -71,7 +73,7 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
             onClick={() => setEnabled(true)}
           >
             <IconPlay size={20} />
-            Enable
+            {t("Enable")}
           </button>
           <button
             className="toolbar-btn danger"
@@ -79,23 +81,23 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
             onClick={() => setEnabled(false)}
           >
             <IconProhibit size={20} />
-            Disable
+            {t("Disable")}
           </button>
         </div>
       </div>
 
       <div className="process-table">
         <div className="table-head">
-          <div className="col col-name">Name</div>
-          <div className="col col-publisher">Publisher</div>
-          <div className="col col-status">Status</div>
-          <div className="col col-impact">Startup impact</div>
+          <div className="col col-name">{t("Name")}</div>
+          <div className="col col-publisher">{t("Publisher")}</div>
+          <div className="col col-status">{t("Status")}</div>
+          <div className="col col-impact">{t("Startup impact")}</div>
           <div className="col-spacer" />
         </div>
         <div className="table-body">
-          {failed && <div className="empty-hint">Couldn't load startup apps.</div>}
-          {!failed && apps === null && <div className="empty-hint">Loading startup apps…</div>}
-          {apps?.length === 0 && <div className="empty-hint">No startup apps found.</div>}
+          {failed && <div className="empty-hint">{t("Couldn't load startup apps.")}</div>}
+          {!failed && apps === null && <div className="empty-hint">{t("Loading startup apps…")}</div>}
+          {apps?.length === 0 && <div className="empty-hint">{t("No startup apps found.")}</div>}
           {list.map((a) => (
             <div
               key={a.id}
@@ -111,8 +113,8 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
                 {a.name}
               </div>
               <div className="col col-publisher">{a.publisher}</div>
-              <div className="col col-status">{a.enabled ? "Enabled" : "Disabled"}</div>
-              <div className="col col-impact">{impactFor(a, processes)}</div>
+              <div className="col col-status">{t(a.enabled ? "Enabled" : "Disabled")}</div>
+              <div className="col col-impact">{t(impactFor(a, processes))}</div>
               <div className="col-spacer" />
             </div>
           ))}
@@ -133,7 +135,7 @@ export default function StartupAppsPane({ processes }: { processes: ProcessInfo[
                 }}
               >
                 {app.enabled ? <IconProhibit size={14} /> : <IconPlay size={14} />}
-                {app.enabled ? "Disable" : "Enable"}
+                {app.enabled ? t("Disable") : t("Enable")}
               </button>
             </ContextMenu>
           );

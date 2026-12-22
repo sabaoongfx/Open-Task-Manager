@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SystemStats } from "./types";
 import { formatGB, formatHz, formatRate, formatUptime } from "./format";
+import { t, useT } from "./i18n";
 
 export const HISTORY_LEN = 60;
 /** How often a snapshot is taken, and so how far apart two points on a graph are. */
@@ -84,7 +85,7 @@ function BigChart({
         {line && <path d={line} fill="none" stroke={color} strokeWidth={2} />}
       </svg>
       <div className="perf-chart-axis-bottom">
-        <span>{(HISTORY_LEN * POLL_MS) / 1000} seconds</span>
+        <span>{t("{seconds} seconds", { seconds: (HISTORY_LEN * POLL_MS) / 1000 })}</span>
         <span>0</span>
       </div>
     </div>
@@ -107,6 +108,7 @@ export default function PerformancePane({
   stats: SystemStats | null;
   history: PerfHistory;
 }) {
+  const t = useT();
   const [selected, setSelected] = useState<MetricKey>("cpu");
 
   const memPercent = stats ? (stats.used_memory / stats.total_memory) * 100 : 0;
@@ -133,7 +135,7 @@ export default function PerformancePane({
     },
     {
       key: "memory",
-      title: "Memory",
+      title: t("Memory"),
       subtitle: stats
         ? `${formatGB(stats.used_memory)}/${formatGB(stats.total_memory)} (${memPercent.toFixed(0)}%)`
         : "…",
@@ -143,9 +145,9 @@ export default function PerformancePane({
     },
     {
       key: "disk",
-      title: primaryDisk ? primaryDisk.name || "Disk" : "Disk",
+      title: primaryDisk ? primaryDisk.name || t("Disk") : t("Disk"),
       subtitle: stats
-        ? `${primaryDisk?.kind ?? ""}  ${stats.disk_active_percent.toFixed(0)}%`
+        ? `${primaryDisk ? t(primaryDisk.kind) : ""}  ${stats.disk_active_percent.toFixed(0)}%`
         : "…",
       data: history.disk,
       max: maxDisk,
@@ -153,7 +155,7 @@ export default function PerformancePane({
     },
     {
       key: "network",
-      title: "Network",
+      title: t("Network"),
       subtitle: stats
         ? `${primaryNet?.name ?? ""} ${formatRate(stats.network_rx_bytes_per_sec + stats.network_tx_bytes_per_sec)}`
         : "…",
@@ -168,7 +170,7 @@ export default function PerformancePane({
   return (
     <div className="perf-pane">
       <div className="panel-header">
-        <h1>Performance</h1>
+        <h1>{t("Performance")}</h1>
       </div>
 
       <div className="perf-layout">
@@ -210,35 +212,35 @@ export default function PerformancePane({
                 ))}
               </div>
               <div className="perf-stat-grid">
-                <StatBlock label="Utilization" value={stats ? `${stats.cpu_usage.toFixed(0)}%` : "…"} />
-                <StatBlock label="Speed" value={stats ? formatHz(stats.cpu_info.frequency_mhz) : "…"} />
-                <StatBlock label="Processes" value={stats ? String(stats.process_count) : "…"} />
+                <StatBlock label={t("Utilization")} value={stats ? `${stats.cpu_usage.toFixed(0)}%` : "…"} />
+                <StatBlock label={t("Speed")} value={stats ? formatHz(stats.cpu_info.frequency_mhz) : "…"} />
+                <StatBlock label={t("Processes")} value={stats ? String(stats.process_count) : "…"} />
                 <StatBlock
-                  label="Cores"
-                  value={stats ? `${stats.cpu_info.physical_cores} physical` : "…"}
+                  label={t("Cores")}
+                  value={stats ? t("{count} physical", { count: stats.cpu_info.physical_cores }) : "…"}
                 />
                 <StatBlock
-                  label="Logical processors"
+                  label={t("Logical processors")}
                   value={stats ? String(stats.cpu_info.logical_cores) : "…"}
                 />
-                <StatBlock label="Up time" value={stats ? formatUptime(stats.uptime_secs) : "…"} />
+                <StatBlock label={t("Up time")} value={stats ? formatUptime(stats.uptime_secs) : "…"} />
               </div>
             </>
           )}
 
           {selected === "memory" && (
             <>
-              <BigChart data={history.memory} max={100} color="#8b5cf6" topLabel="% Utilization" maxLabel="100%" />
+              <BigChart data={history.memory} max={100} color="#8b5cf6" topLabel={t("% Utilization")} maxLabel="100%" />
               <div className="perf-stat-grid">
-                <StatBlock label="In use" value={stats ? formatGB(stats.used_memory) : "…"} />
-                <StatBlock label="Total" value={stats ? formatGB(stats.total_memory) : "…"} />
+                <StatBlock label={t("In use")} value={stats ? formatGB(stats.used_memory) : "…"} />
+                <StatBlock label={t("Total")} value={stats ? formatGB(stats.total_memory) : "…"} />
                 <StatBlock
-                  label="Available"
+                  label={t("Available")}
                   value={stats ? formatGB(stats.total_memory - stats.used_memory) : "…"}
                 />
-                <StatBlock label="Swap used" value={stats ? formatGB(stats.used_swap) : "…"} />
-                <StatBlock label="Swap total" value={stats ? formatGB(stats.total_swap) : "…"} />
-                <StatBlock label="Utilization" value={stats ? `${memPercent.toFixed(0)}%` : "…"} />
+                <StatBlock label={t("Swap used")} value={stats ? formatGB(stats.used_swap) : "…"} />
+                <StatBlock label={t("Swap total")} value={stats ? formatGB(stats.total_swap) : "…"} />
+                <StatBlock label={t("Utilization")} value={stats ? `${memPercent.toFixed(0)}%` : "…"} />
               </div>
             </>
           )}
@@ -249,22 +251,22 @@ export default function PerformancePane({
                 data={history.disk}
                 max={maxDisk}
                 color="#22c55e"
-                topLabel="Activity"
+                topLabel={t("Activity")}
                 maxLabel={formatRate(maxDisk)}
               />
               <div className="perf-stat-grid">
                 <StatBlock
-                  label="Active time"
+                  label={t("Active time")}
                   value={stats ? `${stats.disk_active_percent.toFixed(0)}%` : "…"}
                 />
-                <StatBlock label="Throughput" value={stats ? formatRate(stats.disk_bytes_per_sec) : "…"} />
-                <StatBlock label="Read" value={stats ? formatRate(stats.disk_read_bytes_per_sec) : "…"} />
-                <StatBlock label="Write" value={stats ? formatRate(stats.disk_write_bytes_per_sec) : "…"} />
-                <StatBlock label="Type" value={primaryDisk?.kind ?? "…"} />
-                <StatBlock label="Mount point" value={primaryDisk?.mount_point ?? "…"} />
-                <StatBlock label="Capacity" value={primaryDisk ? formatGB(primaryDisk.total_bytes) : "…"} />
+                <StatBlock label={t("Throughput")} value={stats ? formatRate(stats.disk_bytes_per_sec) : "…"} />
+                <StatBlock label={t("Read")} value={stats ? formatRate(stats.disk_read_bytes_per_sec) : "…"} />
+                <StatBlock label={t("Write")} value={stats ? formatRate(stats.disk_write_bytes_per_sec) : "…"} />
+                <StatBlock label={t("Type")} value={primaryDisk ? t(primaryDisk.kind) : "…"} />
+                <StatBlock label={t("Mount point")} value={primaryDisk?.mount_point ?? "…"} />
+                <StatBlock label={t("Capacity")} value={primaryDisk ? formatGB(primaryDisk.total_bytes) : "…"} />
                 <StatBlock
-                  label="Available"
+                  label={t("Available")}
                   value={primaryDisk ? formatGB(primaryDisk.available_bytes) : "…"}
                 />
               </div>
@@ -277,19 +279,19 @@ export default function PerformancePane({
                 data={history.network}
                 max={maxNetwork}
                 color="#f59e0b"
-                topLabel="Throughput"
+                topLabel={t("Throughput")}
                 maxLabel={formatRate(maxNetwork)}
               />
               <div className="perf-stat-grid">
                 <StatBlock
-                  label="Send"
+                  label={t("Send")}
                   value={stats ? formatRate(stats.network_tx_bytes_per_sec) : "…"}
                 />
                 <StatBlock
-                  label="Receive"
+                  label={t("Receive")}
                   value={stats ? formatRate(stats.network_rx_bytes_per_sec) : "…"}
                 />
-                <StatBlock label="Interface" value={primaryNet?.name ?? "…"} />
+                <StatBlock label={t("Interface")} value={primaryNet?.name ?? "…"} />
               </div>
             </>
           )}

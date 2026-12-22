@@ -1,7 +1,10 @@
 use otm_core::{DiskScan, Monitor, ScanProgress, ServiceInfo, Snapshot, StartupAppInfo};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tauri::State;
+
+mod icons;
 
 // All data collection lives in the `otm-core` crate (shared with the terminal UI in `tui/`);
 // these commands are thin wrappers that expose it to the frontend.
@@ -26,6 +29,31 @@ fn monitor_in(slot: &mut Option<Monitor>) -> Result<&mut Monitor, String> {
 
 // Progress/cancel handle of the Disk usage scan. The GUI runs one scan at a time.
 struct DiskScanState(Arc<ScanProgress>);
+
+// Executable icons extracted from the OS, cached by executable path.
+struct ProcessIconState(Arc<icons::IconCache>);
+
+/// One process to look an icon up for: its PID, plus the name shown in the list (used as a
+/// fallback for protected processes whose executable can't be opened by PID).
+#[derive(serde::Deserialize)]
+struct ProcessRef {
+    pid: u32,
+    name: String,
+}
+
+/// Real executable icons for the given processes, as PNG `data:` URLs. Processes whose icon
+/// can't be read (protected system processes, missing executable) are simply absent from the map.
+#[tauri::command]
+async fn get_process_icons(
+    state: State<'_, ProcessIconState>,
+    processes: Vec<ProcessRef>,
+) -> Result<HashMap<u32, String>, String> {
+    let cache = state.0.clone();
+    let processes: Vec<(u32, String)> = processes.into_iter().map(|p| (p.pid, p.name)).collect();
+    tauri::async_runtime::spawn_blocking(move || icons::icons_for(&cache, &processes))
+        .await
+        .map_err(|e| e.to_string())
+}
 
 /// Async so collecting never blocks the window, least of all while the monitor is being created.
 #[tauri::command]
@@ -101,12 +129,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState(monitor))
         .manage(DiskScanState(Arc::new(ScanProgress::new())))
+        .manage(ProcessIconState(Arc::new(icons::IconCache::new())))
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
             kill_process,
             reset_app_history,
             get_services,
             get_startup_apps,
+            get_process_icons,
             scan_disk,
             disk_scan_progress,
             cancel_disk_scan

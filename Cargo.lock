@@ -2672,10 +2672,14 @@ dependencies = [
 name = "open-task-manager"
 version = "0.7.0"
 dependencies = [
+ "base64 0.22.1",
  "otm-core",
+ "png",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-opener",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

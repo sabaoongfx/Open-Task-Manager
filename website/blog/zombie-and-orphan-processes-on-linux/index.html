@@ -56,7 +56,7 @@
 
 <h2>What to do about them</h2>
 <ol>
-  <li><strong>Find the parent.</strong> In a terminal, <code>ps -o pid,ppid,stat,cmd</code> shows each process&rsquo;s parent ID. Tools with a tree view, such as <code>htop</code>, make the relationship visible (<a href="/blog/terminal-system-monitors-compared/">our comparison</a>).</li>
+  <li><strong>Find the parent.</strong> In a terminal, <code>ps -eo pid,ppid,stat,cmd</code> lists every process with its parent ID. Without the <code>-e</code>, it lists only the processes of your current terminal. Tools with a tree view, such as <code>htop</code>, make the relationship visible (<a href="/blog/terminal-system-monitors-compared/">our comparison</a>).</li>
   <li><strong>Ask the parent to behave.</strong> Some parents collect children when they receive the <code>SIGCHLD</code> signal.</li>
   <li><strong>Restart the parent.</strong> If the parent is a stuck service, restarting it clears its zombies (<a href="/blog/services-explained-systemd-and-windows/">services explained</a>).</li>
   <li><strong>Report the bug.</strong> If it recurs, the program is failing to reap its children.</li>
@@ -64,10 +64,17 @@
 <p>Do not kill the parent if it is something critical, such as your session manager or a database, just to remove a zombie. The cure is worse than the condition.</p>
 
 <h2>Orphans are different</h2>
-<p>An <strong>orphan</strong> is a process that is still <em>running</em> after its parent has exited. Linux handles this automatically: orphaned processes are adopted by the init process (PID 1, usually systemd), which collects them when they end. Orphans are often deliberate. A background service started from a terminal and left running is an orphan, and that&rsquo;s fine. They are only a concern if you didn&rsquo;t intend them to keep running; in that case, find them in the process list and end them (<a href="/blog/how-to-end-a-stuck-process-safely/">safely</a>).</p>
+<p>An <strong>orphan</strong> is a process that is still <em>running</em> after its parent has exited. Linux handles this automatically: another process adopts the orphan and collects it when it ends. That is the nearest ancestor that has registered as a <strong>subreaper</strong>, or the init process (PID 1, usually systemd) if there is none. On a systemd desktop, your session has its own systemd instance that does this job, so an orphan&rsquo;s parent ID is often that process and not 1. Orphans are often deliberate. A background service started from a terminal and left running is an orphan, and that&rsquo;s fine. They are only a concern if you didn&rsquo;t intend them to keep running; in that case, find them in the process list and end them (<a href="/blog/how-to-end-a-stuck-process-safely/">safely</a>).</p>
 
 <h2>In Open Task Manager</h2>
 <p>The Details tab lists processes with their status, so zombies show up there if the operating system reports them. We don't yet show parent-child relationships, which is where the tree view in <code>htop</code> is stronger. If you are learning how processes relate, the Details tab together with <a href="/blog/what-is-a-process-a-beginners-guide/">our beginner&rsquo;s guide</a> is a good start.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://man7.org/linux/man-pages/man2/wait.2.html">wait(2)</a>: how a parent collects a child, and what a zombie is</li>
+  <li><a href="https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html">PR_SET_CHILD_SUBREAPER(2const)</a>: which process adopts an orphan</li>
+  <li><a href="https://man7.org/linux/man-pages/man1/ps.1.html">ps(1)</a></li>
+</ul>
 
 <h2>Keep reading</h2>
 <ul class="related"><li><a href="/blog/windows-10-ended-what-linux-newcomers-should-know/">Windows 10 Support Ended. A Task-Manager Guide for Linux Newcomers</a></li><li><a href="/blog/terminal-system-monitors-compared/">top, htop, btop and otm: Choosing a Terminal System Monitor</a></li><li><a href="/blog/rust-is-permanent-in-the-linux-kernel/">Rust Is Now a Permanent Part of the Linux Kernel. Here&#x27;s What That Means for System Tools</a></li></ul>

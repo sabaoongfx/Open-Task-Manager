@@ -53,7 +53,7 @@
 <p>The monitor you use picks one of these. Since version 0.7, Open Task Manager shows private memory on Linux, so the rows of a group add up to a fair total. On Windows and macOS it shows the resident-style number the operating system reports through <code>sysinfo</code>, so summing many processes there can overstate the true total. This is the same effect that makes <a href="/blog/process-vs-thread-and-why-linux-lists-threads/">thread listings inflate memory</a>.</p>
 
 <h2>Why &ldquo;used&rdquo; is high on a healthy machine</h2>
-<p>Unused RAM is wasted RAM, so operating systems fill spare memory with <strong>cache</strong>: recently read files and data kept in memory so the next access is fast. Cache is released instantly when programs need the space. On Linux, the &ldquo;free&rdquo; command separates it out; on Windows, Task Manager shows it as &ldquo;cached&rdquo; or &ldquo;standby.&rdquo; A machine showing 90 percent used with most of it cache is working as designed.</p>
+<p>Unused RAM is wasted RAM, so operating systems fill spare memory with <strong>cache</strong>: recently read files and data kept in memory so the next access is fast. Cache is released instantly when programs need the space. How it is counted depends on the tool. On Linux, the <code>free</code> command lists it as &ldquo;buff/cache&rdquo; next to &ldquo;available&rdquo;, an estimate of what programs can still get. On Windows, Task Manager&rsquo;s memory percentage already leaves the cache out and shows it separately as &ldquo;Cached&rdquo;. So very little &ldquo;free&rdquo; memory is normal on both systems. But if Windows says 90 percent in use, that is memory programs are holding, not cache.</p>
 <p>That is why &ldquo;RAM cleaner&rdquo; tools are usually counterproductive. They discard the cache, so files you will need again must reload from disk, making the machine feel slower while the number looks better.</p>
 
 <h2>Signs of real memory pressure</h2>
@@ -72,6 +72,13 @@
   <li>When two tools disagree, check which measure each uses before assuming one is wrong.</li>
 </ol>
 <p>With that in mind, memory prices matter more than they did last year (<a href="/blog/ram-prices-2026-why-your-memory-matters-more/">here is why</a>), and reading the numbers correctly is the first step to spending less of it.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://man7.org/linux/man-pages/man1/free.1.html">free(1)</a> and <a href="https://man7.org/linux/man-pages/man5/proc_meminfo.5.html">proc_meminfo(5)</a>: cache and available memory on Linux</li>
+  <li><a href="https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex">Microsoft: MEMORYSTATUSEX</a>: available memory on Windows includes the standby list</li>
+  <li><a href="https://learn.microsoft.com/en-us/windows/win32/memory/working-set">Microsoft: Working Set</a></li>
+</ul>
 
 <h2>Keep reading</h2>
 <ul class="related"><li><a href="/blog/what-is-a-process-a-beginners-guide/">What Is a Process? A Beginner&#x27;s Guide to Reading Your Task Manager</a></li><li><a href="/blog/process-vs-thread-and-why-linux-lists-threads/">Process vs. Thread: Why Some Linux Monitors Show Thousands of Entries</a></li><li><a href="/blog/cpu-usage-explained-cores-threads-percent/">CPU Usage Explained: Cores, Threads and What That Percentage Means</a></li></ul>
